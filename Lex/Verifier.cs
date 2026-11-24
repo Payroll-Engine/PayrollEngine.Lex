@@ -17,9 +17,29 @@ public static class Verifier
     /// <param name="manifest">Manifest (lex.json)</param>
     /// <param name="snapshot">Snapshot (snapshot.json)</param>
     /// <param name="lexDirectory">Directory containing lex.json and snapshot.json</param>
-    public static List<string> Verify(Manifest manifest, Snapshot snapshot, string lexDirectory)
+    public static List<string> Verify(Manifest manifest, Snapshot snapshot, string lexDirectory) =>
+        Verify(manifest, snapshot, lexDirectory, null);
+
+    /// <summary>
+    /// Verify the snapshot; files of the snapshot that are absent in the .lex folder and named in
+    /// <paramref name="absentFiles"/> are not reported, the source hash takes their hash from the snapshot
+    /// </summary>
+    /// <param name="manifest">Manifest (lex.json)</param>
+    /// <param name="snapshot">Snapshot (snapshot.json)</param>
+    /// <param name="lexDirectory">Directory containing lex.json and snapshot.json</param>
+    /// <param name="absentFiles">Local file names that may be missing, null for none</param>
+    internal static List<string> Verify(Manifest manifest, Snapshot snapshot, string lexDirectory, ISet<string> absentFiles)
     {
         var errors = new List<string>();
+        var recorded = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in snapshot.Files ?? [])
+        {
+            var name = file.ContentFile ?? file.FileName;
+            if (!string.IsNullOrWhiteSpace(name) && absentFiles != null && absentFiles.Contains(name))
+            {
+                recorded.TryAdd(name, file.Sha256);
+            }
+        }
 
         // header
         Compare(errors, "authority", manifest.Authority, snapshot.Authority);
@@ -88,6 +108,10 @@ public static class Verifier
             var path = Path.Combine(lexDirectory, name);
             if (!File.Exists(path))
             {
+                if (recorded.ContainsKey(name))
+                {
+                    continue;
+                }
                 errors.Add($"File '{name}' is in the snapshot but missing in the .lex folder");
                 continue;
             }
@@ -103,7 +127,7 @@ public static class Verifier
         }
 
         // source hash recomputed from the files in the .lex folder, the same way LexSnapshot builds it
-        var hash = ComputeSourceHash(manifest, lexDirectory, errors);
+        var hash = ComputeSourceHash(manifest, lexDirectory, errors, recorded);
         if (hash != null && !string.Equals(hash, snapshot.SourceHash, StringComparison.OrdinalIgnoreCase))
         {
             errors.Add($"sourceHash differs: snapshot {snapshot.SourceHash}, recomputed {hash}");
@@ -153,7 +177,8 @@ public static class Verifier
     /// Recompute the source hash. Returns null when a file needed for the hash is missing (reported in errors).
     /// Evidence copies in the .lex folder are the reference; an original outside .lex that differs from its copy is reported.
     /// </summary>
-    private static string ComputeSourceHash(Manifest manifest, string lexDirectory, List<string> errors)
+    private static string ComputeSourceHash(Manifest manifest, string lexDirectory, List<string> errors,
+        IReadOnlyDictionary<string, string> recorded)
     {
         var input = new StringBuilder();
         var complete = true;
@@ -188,13 +213,23 @@ public static class Verifier
                     var local = Path.Combine(lexDirectory, source.FileName);
                     if (!File.Exists(local))
                     {
-                        errors.Add($"Value '{value.Key}': content file copy missing in the .lex folder: {source.FileName}");
-                        complete = false;
-                        continue;
+                        if (recorded.TryGetValue(source.FileName, out var recordedHash))
+                        {
+                            input.Append(recordedHash);
+                        }
+                        else
+                        {
+                            errors.Add($"Value '{value.Key}': content file copy missing in the .lex folder: {source.FileName}");
+                            complete = false;
+                            continue;
+                        }
                     }
-                    var localHash = ContentHash.FileHash(local);
-                    input.Append(localHash);
-                    CheckOriginal(errors, $"Value '{value.Key}'", original, local, localHash);
+                    else
+                    {
+                        var localHash = ContentHash.FileHash(local);
+                        input.Append(localHash);
+                        CheckOriginal(errors, $"Value '{value.Key}'", original, local, localHash);
+                    }
                 }
 
                 if (value.HasContentMap)
@@ -204,13 +239,23 @@ public static class Verifier
                     var local = Path.Combine(lexDirectory, Path.GetFileName(original));
                     if (!File.Exists(local))
                     {
-                        errors.Add($"Value '{value.Key}': content map copy missing in the .lex folder: {Path.GetFileName(original)}");
-                        complete = false;
-                        continue;
+                        if (recorded.TryGetValue(Path.GetFileName(original), out var recordedHash))
+                        {
+                            input.Append(recordedHash);
+                        }
+                        else
+                        {
+                            errors.Add($"Value '{value.Key}': content map copy missing in the .lex folder: {Path.GetFileName(original)}");
+                            complete = false;
+                            continue;
+                        }
                     }
-                    var localHash = ContentHash.FileHash(local);
-                    input.Append(localHash);
-                    CheckOriginal(errors, $"Value '{value.Key}'", original, local, localHash);
+                    else
+                    {
+                        var localHash = ContentHash.FileHash(local);
+                        input.Append(localHash);
+                        CheckOriginal(errors, $"Value '{value.Key}'", original, local, localHash);
+                    }
                 }
             }
             else
@@ -240,6 +285,11 @@ public static class Verifier
             var local = Path.Combine(lexDirectory, file.FileName);
             if (!File.Exists(local))
             {
+                if (recorded.TryGetValue(file.FileName, out var recordedHash))
+                {
+                    input.Append(recordedHash);
+                    continue;
+                }
                 // LexSnapshot skips local-only files that do not exist; declared origins must exist
                 if (!string.IsNullOrWhiteSpace(file.SourcePath) || file.Urls.Any())
                 {

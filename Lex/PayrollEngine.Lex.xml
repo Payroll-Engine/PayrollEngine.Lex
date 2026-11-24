@@ -347,6 +347,14 @@
             Archive bytes of the entries
             </summary>
         </member>
+        <member name="M:PayrollEngine.Lex.ArchiveWriter.Write(System.IO.Stream,System.Collections.Generic.IEnumerable{System.ValueTuple{System.String,System.Func{System.IO.Stream}}})">
+            <summary>
+            Write the entries as archive to a stream, with the same rules as <see cref="M:PayrollEngine.Lex.ArchiveWriter.Write(System.Collections.Generic.IEnumerable{System.ValueTuple{System.String,System.Byte[]}})"/>;
+            the content of each entry is streamed, so entries larger than an array fit
+            </summary>
+            <param name="output">Target stream, left open</param>
+            <param name="entries">Entry names with a function that opens the content</param>
+        </member>
         <member name="M:PayrollEngine.Lex.ArchiveWriter.Replace(System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Byte[]})">
             <summary>
             Archive bytes with replaced entries; the other entries are kept
@@ -2903,6 +2911,2088 @@
         <member name="M:PayrollEngine.Lex.OfficeXmlReader.FlowBuilder.AddSection">
             <summary>Adds the current section if it holds text</summary>
         </member>
+        <member name="T:PayrollEngine.Lex.Packaging.CredentialScanner">
+            <summary>
+            Detection of credentials in texts: user information, secret query and path parameters in URLs,
+            authorization schemes with a value, secret assignments, private keys and known token formats.
+            There is no exception list. A finding names the kind of credential, never the value.
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.CredentialScanner.SecretParameters">
+            <summary>Query parameter names that carry credentials (exact name, ignoring case)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.UrlPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>https?://[^\\s"'&lt;&gt;]+</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase | RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match a character in the set [Hh].<br/>
+            ○ Match a character in the set [Tt] exactly 2 times.<br/>
+            ○ Match a character in the set [Pp].<br/>
+            ○ Match a character in the set [Ss] atomically, optionally.<br/>
+            ○ Match the string "://".<br/>
+            ○ Match a character in the set [^"'&lt;&gt;\s] atomically at least once.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.BearerPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bBearer\\s+[A-Za-z0-9\\-._~+/]{16,}=*</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase | RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match a character in the set [Bb].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ Match a character in the set [+\--9A-Z_a-z~\u212A] atomically at least 16 times.<br/>
+            ○ Match '=' atomically any number of times.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.BasicPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bBasic\\s+(?&lt;value&gt;[A-Za-z0-9+/]{4,}={0,2})</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase | RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match a character in the set [Bb].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Ss].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Cc].<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ "value" capture group.<br/>
+                ○ Match a character in the set [+/-9A-Za-z\u212A] atomically at least 4 times.<br/>
+                ○ Match '=' atomically at most 2 times.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.AuthorizationPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bAuthorization\\s*:\\s*\\S</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase | RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Uu].<br/>
+            ○ Match a character in the set [Tt].<br/>
+            ○ Match a character in the set [Hh].<br/>
+            ○ Match a character in the set [Oo].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Zz].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Tt].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Oo].<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match ':'.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match any character other than a whitespace character.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.AssignmentPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\b(?&lt;name&gt;password|pwd|token|apikey|api_key|secret)\\s*=\\s*[^\\s&amp;"'&lt;&gt;;,]+</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase | RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ "name" capture group.<br/>
+                ○ Match with 4 alternative expressions.<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Pp].<br/>
+                        ○ Match with 2 alternative expressions.<br/>
+                            ○ Match a sequence of expressions.<br/>
+                                ○ Match a character in the set [Aa].<br/>
+                                ○ Match a character in the set [Ss] exactly 2 times.<br/>
+                                ○ Match a character in the set [Ww].<br/>
+                                ○ Match a character in the set [Oo].<br/>
+                                ○ Match a character in the set [Rr].<br/>
+                                ○ Match a character in the set [Dd].<br/>
+                            ○ Match a sequence of expressions.<br/>
+                                ○ Match a character in the set [Ww].<br/>
+                                ○ Match a character in the set [Dd].<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Tt].<br/>
+                        ○ Match a character in the set [Oo].<br/>
+                        ○ Match a character in the set [Kk\u212A].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Nn].<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Aa].<br/>
+                        ○ Match a character in the set [Pp].<br/>
+                        ○ Match a character in the set [Ii].<br/>
+                        ○ Match with 2 alternative expressions.<br/>
+                            ○ Match a sequence of expressions.<br/>
+                                ○ Match a character in the set [Kk\u212A].<br/>
+                                ○ Match a character in the set [Ee].<br/>
+                                ○ Match a character in the set [Yy].<br/>
+                            ○ Match a sequence of expressions.<br/>
+                                ○ Match '_'.<br/>
+                                ○ Match a character in the set [Kk\u212A].<br/>
+                                ○ Match a character in the set [Ee].<br/>
+                                ○ Match a character in the set [Yy].<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Ss].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Cc].<br/>
+                        ○ Match a character in the set [Rr].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Tt].<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '='.<br/>
+            ○ Match a whitespace character greedily any number of times.<br/>
+            ○ Match a character in the set [^"&amp;',;&lt;&gt;\s] atomically at least once.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.PrivateKeyPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match the string "-----BEGIN ".<br/>
+            ○ Match a character in the set [ 0-9A-Z] greedily any number of times.<br/>
+            ○ Match the string "PRIVATE KEY-----".<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.JwtPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match the string "eyJ".<br/>
+            ○ Match a character in the set [\-0-9A-Z_a-z] atomically at least once.<br/>
+            ○ Match the string ".eyJ".<br/>
+            ○ Match a character in the set [\-0-9A-Z_a-z] atomically at least once.<br/>
+            ○ Match '.'.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.GitHubPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ 1st capture group.<br/>
+                ○ Match 'g'.<br/>
+                ○ Match with 2 alternative expressions, atomically.<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match the string "hp_".<br/>
+                        ○ Match an ASCII letter or digit atomically at least 20 times.<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match the string "ithub_pat_".<br/>
+                        ○ Match a character in the set [0-9A-Z_a-z] atomically at least 20 times.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.GitLabPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bglpat-[A-Za-z0-9_-]{20,}</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match the string "glpat-".<br/>
+            ○ Match a character in the set [\-0-9A-Z_a-z] atomically at least 20 times.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.SlackPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bxox[abprs]-[A-Za-z0-9-]{10,}</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match the string "xox".<br/>
+            ○ Match a character in the set [abprs].<br/>
+            ○ Match '-'.<br/>
+            ○ Match a character in the set [\-0-9A-Za-z] atomically at least 10 times.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.AwsKeyPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bAKIA[0-9A-Z]{16}\\b</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match the string "AKIA".<br/>
+            ○ Match a character in the set [0-9A-Z] exactly 16 times.<br/>
+            ○ Match if at a word boundary.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.StripePattern">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bsk_live_[A-Za-z0-9]{10,}</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match the string "sk_live_".<br/>
+            ○ Match an ASCII letter or digit atomically at least 10 times.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.ScanJson(System.Text.Json.JsonElement)">
+            <summary>
+            Findings of all strings of a JSON document, each with the JSON path of the string
+            (e.g. <c>values[12].sourceUrls[0]</c>)
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.Scan(System.String)">
+            <summary>
+            Findings of a text, each finding once; empty when the text holds no credential
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.CredentialScanner.IsBasicCredential(System.String)">
+            <summary>A Basic value is a credential when it decodes to text with user and password</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.FileSystemLinks">
+            <summary>
+            Detection and resolution of symbolic links and reparse points
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.FileSystemLinks.IsLink(System.IO.FileSystemInfo)">
+            <summary>
+            The file or folder is a symbolic link, junction or other reparse point
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.FileSystemLinks.RealPath(System.String)">
+            <summary>
+            Full path with every link in the path resolved to its final target; segments that do not exist are kept
+            </summary>
+            <exception cref="T:System.IO.IOException">Link cycle or too many levels of links</exception>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.InstalledLexPackage">
+            <summary>
+            Installed version of a lex package in the package store
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.PackageId">
+            <summary>Package identifier (from the manifest, the folder name when the manifest is not readable)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.Version">
+            <summary>Package version (from the manifest, the folder name when the manifest is not readable)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.Directory">
+            <summary>Version folder</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.Manifest">
+            <summary>Package manifest, null when it is not readable</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.Record">
+            <summary>Installation record, null when it is missing or not readable</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.State">
+            <summary>State of the version</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.Reason">
+            <summary>Reason of a state other than <see cref="F:PayrollEngine.Lex.Packaging.InstalledPackageState.Ok"/></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.IsDefault">
+            <summary>The version used when no version is given: the highest version without pre-release suffix,
+            otherwise the highest pre-release; only versions in state <see cref="F:PayrollEngine.Lex.Packaging.InstalledPackageState.Ok"/></summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.InstalledPackageState">
+            <summary>
+            State of an installed package version
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.InstalledPackageState.Ok">
+            <summary>Installed and consistent</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.InstalledPackageState.Incomplete">
+            <summary>The version folder has no installed.json (aborted installation); the version is not loaded</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.InstalledPackageState.Unreadable">
+            <summary>The package manifest cannot be read</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.InstalledPackageState.Damaged">
+            <summary>A hash, size, file list or link check failed</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.InstalledRecord">
+            <summary>
+            Installation record <c>installed.json</c> of a package version; written as the last file of an installation,
+            it marks the version as installed. Not part of the content hash.
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.InstalledRecord.FileName">
+            <summary>File name of the record in the version folder</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Schema">
+            <summary>Format version, 1</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Kind">
+            <summary>Package kind: <c>lex</c> or <c>mcp</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.PackageId">
+            <summary>Package identifier, from the manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Version">
+            <summary>Package version, from the manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Installed">
+            <summary>Installation time (ISO 8601 UTC)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Tool">
+            <summary>Installing tool and version, e.g. <c>pecmd LexInstall 1.3.1</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.PackageFile">
+            <summary>File name of the package, never a path or URL</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.PackageSha256">
+            <summary>SHA-256 of the package file (64 lower-case hex characters)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.ContentHash">
+            <summary>Content hash from the manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Evidence">
+            <summary>Evidence level (<c>snapshot</c> or <c>evidence</c>); lex packages only</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Platform">
+            <summary>Runtime identifier; server packages only</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledRecord.Source">
+            <summary>Origin of the package: <c>file</c> or <c>download</c>; a URL is never stored</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.InstalledRecord.SourceFile">
+            <summary>Origin of a local package file</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.InstalledRecord.SourceDownload">
+            <summary>Origin of a downloaded package file</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledRecord.ToBytes">
+            <summary>
+            Deterministic JSON bytes
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledRecord.Parse(System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Parse a record
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The record is invalid</exception>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.InstalledServerPackage">
+            <summary>
+            Installed version of a server package in the package store
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.PackageId">
+            <summary>Package identifier (from the manifest, the folder name when the manifest is not readable)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.Version">
+            <summary>Package version (from the manifest, the folder name when the manifest is not readable)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.Directory">
+            <summary>Version folder</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.Manifest">
+            <summary>Package manifest, null when it is not readable</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.Record">
+            <summary>Installation record, null when it is missing or not readable</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.State">
+            <summary>State of the version</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.Reason">
+            <summary>Reason of a state other than <see cref="F:PayrollEngine.Lex.Packaging.InstalledPackageState.Ok"/></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.IsDefault">
+            <summary>The version used when no version is given (<see cref="P:PayrollEngine.Lex.Packaging.InstalledLexPackage.IsDefault"/>)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.InstalledServerPackage.EntryPointPath">
+            <summary>Full path of the executable program, null without manifest</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.InstalledVersionReader">
+            <summary>
+            Reads the manifest and the installation record of a version folder and derives the state without checking
+            the files: <c>Incomplete</c> without installed.json, <c>Unreadable</c> when the manifest cannot be read,
+            <c>Damaged</c> for a link, an unreadable or different installation record or a wrong content hash.
+            </summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.InstalledVersionReader.ManifestValues`1">
+            <summary>Manifest values used by the reader</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledVersionReader.ManifestValues`1.#ctor(`0,System.String,System.String,System.String,System.String)">
+            <summary>Manifest values used by the reader</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.InstalledVersionReader.Loaded`1">
+            <summary>Result of reading a version folder</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledVersionReader.Read``1(System.String,System.String,System.String,PayrollEngine.Lex.Packaging.PackageKind,PayrollEngine.Lex.Packaging.PackageLimits,System.Func{System.Byte[],PayrollEngine.Lex.Packaging.InstalledVersionReader.ManifestValues{``0}})">
+            <summary>
+            Read a version folder
+            </summary>
+            <param name="directory">Version folder</param>
+            <param name="packageFolder">Name of the package folder</param>
+            <param name="manifestFileName">Manifest file name</param>
+            <param name="kind">Package kind</param>
+            <param name="limits">Package limits (manifest size)</param>
+            <param name="parse">Parses the manifest; throws <see cref="T:PayrollEngine.Lex.Packaging.PackageFormatException"/></param>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledVersionReader.RecordProblem(PayrollEngine.Lex.Packaging.InstalledRecord,PayrollEngine.Lex.Packaging.PackageKind,System.String,System.String,System.String)">
+            <summary>
+            Difference between an installation record and the manifest, null when they match
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledVersionReader.DefaultIndex(System.Collections.Generic.IReadOnlyList{System.ValueTuple{System.String,PayrollEngine.Lex.Packaging.InstalledPackageState}})">
+            <summary>
+            Index of the default version among versions of one package: the highest version without pre-release
+            suffix in state <c>Ok</c>, otherwise the highest pre-release; -1 when none is <c>Ok</c>
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledVersionReader.Select``1(System.Collections.Generic.IReadOnlyList{``0},System.Func{``0,System.String},System.Func{``0,System.Boolean},System.String)">
+            <summary>
+            Select a version: an explicit version by version order, otherwise the default version
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.InstalledVersionReader.SameVersion(System.String,System.String)">
+            <summary>Two versions are equal by version order, or as text ignoring case</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexEvidenceLevel">
+            <summary>
+            Evidence level of a lex package (JSON <c>snapshot</c> or <c>evidence</c>)
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexEvidenceLevel.Snapshot">
+            <summary>snapshot.json, lookup index and all content files; no evidence documents</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexEvidenceLevel.Evidence">
+            <summary>Additionally all evidence documents, except the ones listed as omitted</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexFileKind">
+            <summary>
+            Class of a snapshot file in a lex package (JSON <c>content</c> or <c>evidence</c>)
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexFileKind.Content">
+            <summary>Named by an entry of the snapshot as content file (before <c>!</c> for archive entries) or content map;
+            content files are values and are part of every evidence level</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexFileKind.Evidence">
+            <summary>Any other file of the snapshot (evidence documents)</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexIndexLookup">
+            <summary>
+            Lookup of the lookup index
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexLookup.Name">
+            <summary>Lookup name as written in the regulation file</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexLookup.Keys">
+            <summary>Value keys in file order; a value without key is listed with its range value</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexIndexRegulation">
+            <summary>
+            Regulation of the lookup index
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexRegulation.Name">
+            <summary>Regulation name</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexRegulation.Namespace">
+            <summary>Namespace, null when the regulation declares none</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexRegulation.Lookups">
+            <summary>Lookups of the regulation in file order</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexInstallResult">
+            <summary>
+            Result of installing a lex package
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexInstallResult.Outcome">
+            <summary>Outcome; <see cref="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.DryRun"/> for a check without installation</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexInstallResult.Manifest">
+            <summary>Package manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexInstallResult.Directory">
+            <summary>Version folder; for a dry run the folder the installation would use</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexInstallResult.ExpectedOutcome">
+            <summary>For a dry run: the outcome an installation would have</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexInstallResult.Warnings">
+            <summary>Problems while removing leftovers of earlier runs; they do not stop the installation</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexNames">
+            <summary>
+            File names, folder names and JSON values of the lex package format
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.Extension">
+            <summary>File extension of a lex package</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.ManifestFileName">
+            <summary>Manifest in the archive and declaration in the repository</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.SignatureFileName">
+            <summary>Reserved: detached signature of the manifest</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.DistributionFileName">
+            <summary>Reserved: distribution note (recipient)</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.LicenseFileName">
+            <summary>License file in the archive</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.SnapshotFileName">
+            <summary>Snapshot file of a satellite</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.IndexFileName">
+            <summary>Lookup index file of a satellite</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.SatellitesFolder">
+            <summary>Folder of the satellites</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexNames.FilesFolder">
+            <summary>Folder of the files of a satellite</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.SatellitePath(System.String)">
+            <summary>Folder of a satellite in the archive</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.SnapshotPath(System.String)">
+            <summary>Path of the snapshot of a satellite</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.IndexPath(System.String)">
+            <summary>Path of the lookup index of a satellite</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.FilePath(System.String,System.String)">
+            <summary>Path of a file of a satellite</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.IsReserved(System.String)">
+            <summary>Reserved entries that a reader ignores</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.ToJson(PayrollEngine.Lex.Packaging.LexEvidenceLevel)">
+            <summary>JSON value of an evidence level</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.ToJson(PayrollEngine.Lex.Packaging.LexFileKind)">
+            <summary>JSON value of a file kind</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.EvidenceLevel(System.String)">
+            <summary>Evidence level of a JSON value, null for an unknown value</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexNames.FileKind(System.String)">
+            <summary>File kind of a JSON value, null for an unknown value</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexOmittedDeclaration">
+            <summary>
+            Evidence document left out of a package with evidence level <c>evidence</c> (declaration <c>omittedFiles</c>)
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexOmittedDeclaration.Satellite">
+            <summary>Satellite name</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexOmittedDeclaration.FileName">
+            <summary>File name as listed in the snapshot</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexOmittedDeclaration.Reason">
+            <summary>Reason, not empty</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexOmittedFile">
+            <summary>
+            Evidence document of a satellite that is left out of a package with evidence level <c>evidence</c>
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexOmittedFile.FileName">
+            <summary>File name as listed in the snapshot</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexOmittedFile.Sha256">
+            <summary>SHA-256 of the file, from the snapshot</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexOmittedFile.Reason">
+            <summary>Reason</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageArchive">
+            <summary>
+            Opened lex package file (<c>.lexpkg</c>). Opening checks the archive structure, the manifest and the limits;
+            <see cref="M:PayrollEngine.Lex.Packaging.LexPackageArchive.Verify(System.Threading.CancellationToken)"/> reads and hashes every file. A package is read without lex.json: the files are checked
+            against the manifest and against the snapshots, the snapshots are protected by their hash in the manifest
+            and by the content hash.
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageArchive.Manifest">
+            <summary>The package manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageArchive.Sha256">
+            <summary>SHA-256 of the package file, 64 lower-case hex characters</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageArchive.Path">
+            <summary>Full path of the package file</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageArchive.ManifestBytes">
+            <summary>Manifest bytes as stored in the package</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageArchive.Reader">
+            <summary>Archive reader</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageArchive.Open(System.String,PayrollEngine.Lex.Packaging.PackageLimits)">
+            <summary>
+            Open a package file
+            </summary>
+            <param name="path">Package file</param>
+            <param name="limits">Limits, default <see cref="P:PayrollEngine.Lex.Packaging.PackageLimits.Lex"/></param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The package violates a rule or a limit</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageArchive.Verify(System.Threading.CancellationToken)">
+            <summary>
+            Verify the package: content hash recomputed from the manifest, every file read with size and hash,
+            every file against the snapshot of its satellite, every content file packed, and with evidence level
+            <c>evidence</c> every evidence document packed or listed as omitted
+            </summary>
+            <param name="cancellationToken">Cancellation token</param>
+            <returns>The problems; empty for a valid package</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageArchive.ReadSnapshot(System.String)">
+            <summary>
+            Read the snapshot of a satellite; its hash is checked against the manifest
+            </summary>
+            <param name="satellite">Satellite name</param>
+            <exception cref="T:System.ArgumentException">Unknown satellite</exception>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The snapshot differs from the manifest or is invalid</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageArchive.ReadIndex(System.String)">
+            <summary>
+            Read the lookup index of a satellite; its hash is checked against the manifest
+            </summary>
+            <param name="satellite">Satellite name</param>
+            <exception cref="T:System.ArgumentException">Unknown satellite</exception>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The index differs from the manifest or is invalid</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageArchive.Dispose">
+            <inheritdoc />
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageBuilder">
+            <summary>
+            Writes a lex package from a declaration: checks every satellite (snapshot present and current, no open entries,
+            files complete, paths, limits, no credentials), builds the lookup index and the manifest and writes the archive
+            deterministically. All findings are collected; a declaration with a finding writes nothing.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageBuilder.PackAsync(PayrollEngine.Lex.Packaging.LexPackOptions,System.Threading.CancellationToken)">
+            <summary>
+            Check a declaration and write its package
+            </summary>
+            <param name="options">Pack options</param>
+            <param name="cancellationToken">Cancellation token</param>
+            <returns>The result with all findings, the manifest and the package file</returns>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageBuilder.SatelliteWork">
+            <summary>Work state of one satellite</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageBuilder.Resolve(System.String,System.String)">
+            <summary>Resolve a declaration path (forward slashes) against a folder</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageBuilder.ReadRegulationPackage(System.String,System.String@,System.String@)">
+            <summary>packageId and regulationName of a regulation-package.json</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageDeclaration">
+            <summary>
+            Declaration <c>lex-package.json</c> in the repository, next to <c>regulation-package.json</c> of the base
+            regulation. Written by hand and read strictly: an unknown property is an error. Paths may contain <c>..</c> and
+            use <c>\</c> or <c>/</c>; they are normalized to <c>/</c>. Absolute paths are not permitted.
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackageDeclaration.SchemaResourceName">
+            <summary>Manifest resource name of lex-package.schema.json (LogicalName in the project file)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.Schema">
+            <summary>Format version, 1</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.PackageId">
+            <summary>Package identifier</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.Version">
+            <summary>Package version</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.Regulation">
+            <summary>Path of regulation-package.json of the base regulation, relative to the declaration; default
+            <c>regulation-package.json</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.SatelliteRoot">
+            <summary>Folder of the satellite folders, relative to the declaration; default <c>..</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.Satellites">
+            <summary>Names of the satellite folders</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.Evidence">
+            <summary>Evidence level; default <see cref="F:PayrollEngine.Lex.Packaging.LexEvidenceLevel.Snapshot"/></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.OmittedFiles">
+            <summary>Evidence documents left out individually (evidence level <c>evidence</c> only)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.License">
+            <summary>Path of a license file, relative to the declaration; packed as <c>LICENSE.txt</c></summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageDeclaration.Read(System.String)">
+            <summary>
+            Read a declaration
+            </summary>
+            <param name="path">Path of the declaration</param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The declaration is missing or invalid</exception>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDeclaration.SchemaJson">
+            <summary>
+            JSON schema of the declaration (<c>https://payrollengine.org/schemas/lex-package/v1.json</c>)
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageDeclaration.TryRead(System.String,System.Collections.Generic.List{System.String}@)">
+            <summary>
+            Read a declaration and collect all problems
+            </summary>
+            <returns>The declaration, null when there is a problem</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageDeclaration.RelativePath(System.Text.Json.JsonElement,System.String,System.Collections.Generic.List{System.String})">
+            <summary>Optional relative path property, normalized to forward slashes</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageFile">
+            <summary>
+            File of a satellite in the lex package manifest (below <c>satellites/&lt;name&gt;/files/</c>)
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageFile.Path">
+            <summary>Path relative to the package root, separator <c>/</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageFile.Sha256">
+            <summary>SHA-256 of the file content, 64 lower-case hex characters</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageFile.Size">
+            <summary>Exact file size in bytes</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageFile.Kind">
+            <summary>Content file or evidence document</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageManifest">
+            <summary>
+            Manifest <c>lex-package.json</c> in a lex package archive and in an installed version
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.Schema">
+            <summary>Format version, 1</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.PackageId">
+            <summary>Package identifier</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.Version">
+            <summary>Package version</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.Created">
+            <summary>State of the data: the latest creation time of the included snapshots (ISO 8601 UTC,
+            <c>yyyy-MM-ddTHH:mm:ssZ</c>); not the pack time, so the same state gives the same bytes</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.Tool">
+            <summary>Packing tool and version, e.g. <c>pecmd LexPack 1.3.1</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.Regulation">
+            <summary>Base regulation</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.Evidence">
+            <summary>Evidence level</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.Satellites">
+            <summary>Satellites in the order of the declaration</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.PackageFiles">
+            <summary>Files outside the satellites (license); not part of the content hash</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageManifest.ContentHash">
+            <summary>Content hash (<see cref="M:PayrollEngine.Lex.Packaging.LexPackageManifest.ComputeContentHash"/>)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageManifest.ComputeContentHash">
+            <summary>
+            Compute the content hash from the manifest: <c>sha256:</c> and the lower-case hex SHA-256 of the UTF-8 text
+            that lists, for each satellite sorted by name (ordinal), the lines <c>satellite:</c>, <c>sourceHash:</c>,
+            <c>snapshot:</c>, <c>index:</c> and one line <c>content:&lt;path&gt;:&lt;sha256&gt;</c> per content file
+            sorted by path (ordinal), each line ending with a line feed. Package identifier, version, creation time,
+            tool, evidence level, evidence documents, omitted files and package files are not part of the hash:
+            two packages with the same lex state have the same content hash.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageManifest.Parse(System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Parse a manifest. Unknown properties are ignored; a newer format version is rejected.
+            </summary>
+            <param name="json">Manifest bytes</param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The manifest is invalid</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageManifest.Parse(System.ReadOnlySpan{System.Byte},PayrollEngine.Lex.Packaging.PackageLimits)">
+            <summary>
+            Parse a manifest with the path limits of a package
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageManifest.ToBytes">
+            <summary>
+            Deterministic manifest bytes: UTF-8 without BOM, LF, two spaces, properties in the order of the format,
+            satellites in the given order, files sorted by path (ordinal)
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageManifest.AllFiles">
+            <summary>All files of the manifest with their kind (null for snapshot, index and package files)</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageRegulation">
+            <summary>
+            Base regulation of a lex package, from regulation-package.json of the base regulation
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageRegulation.PackageId">
+            <summary>Package identifier of the regulation (<c>packageId</c>)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageRegulation.Name">
+            <summary>Regulation name (<c>regulationName</c>)</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageRules">
+            <summary>
+            Rules shared by packing, reading and installing lex packages: classification of the snapshot files and
+            the check of the manifest against the snapshots of its satellites
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageRules.ContentNames(PayrollEngine.Lex.Snapshot)">
+            <summary>
+            File names of the snapshot that are content files: named by an entry as content file (the part before
+            <c>!</c> for archive entries) or as content map
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageRules.FileName(PayrollEngine.Lex.SnapshotFile)">
+            <summary>Local file name of a snapshot file</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageRules.ParseSnapshot(System.Byte[],System.String)">
+            <summary>
+            Parse snapshot bytes
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">No valid snapshot</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageRules.CheckSnapshots(PayrollEngine.Lex.Packaging.LexPackageManifest,System.Func{PayrollEngine.Lex.Packaging.LexPackageSatellite,PayrollEngine.Lex.Snapshot},System.Collections.Generic.List{System.String})">
+            <summary>
+            Check a manifest against its satellite snapshots: header values, every packed file listed in the snapshot
+            with the same hash and class, every content file packed, and with evidence level <c>evidence</c> every
+            evidence document packed or listed as omitted
+            </summary>
+            <param name="manifest">Package manifest</param>
+            <param name="readSnapshot">Reads the snapshot of a satellite; throws <see cref="T:PayrollEngine.Lex.Packaging.PackageFormatException"/></param>
+            <param name="problems">Collected problems</param>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageSatellite">
+            <summary>
+            Data satellite in the lex package manifest
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.Name">
+            <summary>Satellite folder name, unique in the package</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.Authority">
+            <summary>Authority, from the snapshot</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.Regulation">
+            <summary>Lex regulation (e.g. <c>Data.Tax</c>), from the snapshot</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.ValidFrom">
+            <summary>Effective date (<c>yyyy-MM-dd</c>), from the snapshot</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.RegulationName">
+            <summary>Regulation name from regulation-package.json of the satellite</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.SourceHash">
+            <summary>Source hash of the snapshot, unchanged</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.Snapshot">
+            <summary>The snapshot file <c>satellites/&lt;name&gt;/snapshot.json</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.Index">
+            <summary>The lookup index <c>satellites/&lt;name&gt;/regulation-index.json</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.Files">
+            <summary>Packed files, sorted by path (ordinal)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageSatellite.OmittedFiles">
+            <summary>Evidence documents left out individually (evidence level <c>evidence</c> only)</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageStore">
+            <summary>
+            Lex packages in the <c>lex</c> folder of a package store: list, select, verify, install and uninstall versions.
+            An installation extracts into a staging folder and becomes visible by one rename; the same version with a
+            different content hash is rejected.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.#ctor(PayrollEngine.Lex.Packaging.PackageStore)">
+            <summary>
+            Lex packages of a store with the default limits (<see cref="P:PayrollEngine.Lex.Packaging.PackageLimits.Lex"/>)
+            </summary>
+            <param name="store">Package store</param>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.#ctor(PayrollEngine.Lex.Packaging.PackageStore,PayrollEngine.Lex.Packaging.PackageLimits)">
+            <summary>
+            Lex packages of a store with custom limits
+            </summary>
+            <param name="store">Package store</param>
+            <param name="limits">Limits for reading and installing packages</param>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageStore.Store">
+            <summary>The package store</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageStore.BeforeCommit">
+            <summary>Called with the staging folder before it is renamed (tests)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.List(System.String)">
+            <summary>
+            Installed versions with their state; the files are not checked (<see cref="M:PayrollEngine.Lex.Packaging.LexPackageStore.Verify(PayrollEngine.Lex.Packaging.InstalledLexPackage,System.Boolean)"/>). A missing store is empty.
+            </summary>
+            <param name="packageId">Package identifier (ignoring case), null for all packages</param>
+            <returns>Versions sorted by package identifier and version</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.Resolve(System.String,System.String)">
+            <summary>
+            Select an installed version
+            </summary>
+            <param name="packageId">Package identifier (ignoring case)</param>
+            <param name="version">Version (by version order, <c>2026.1</c> equals <c>2026.1.0</c>), null for the default version</param>
+            <returns>The version in any state, null when it is not installed or no version is in state <c>Ok</c></returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.Verify(PayrollEngine.Lex.Packaging.InstalledLexPackage,System.Boolean)">
+            <summary>
+            Verify an installed version: every file against the manifest (size and hash), no unlisted files, no links,
+            the content hash, the installation record, and every file against the snapshot of its satellite
+            </summary>
+            <param name="package">Installed version</param>
+            <param name="includeEvidence">Check the evidence documents too; otherwise they are skipped</param>
+            <returns>The problems; empty for a valid version</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.InstallAsync(System.String,System.String,System.String,System.Boolean,System.Threading.CancellationToken)">
+            <summary>
+            Install a package file. Rules: version not installed: <c>Installed</c>; same version, same content hash and
+            evidence level: <c>AlreadyInstalled</c>, nothing changes; same content hash, other evidence level:
+            <c>Replaced</c>; same version with a different content hash: rejected.
+            </summary>
+            <param name="packageFile">Package file (<c>.lexpkg</c>)</param>
+            <param name="tool">Installing tool for installed.json, e.g. <c>pecmd LexInstall 1.3.1</c>; default the library</param>
+            <param name="source">Origin for installed.json: <c>file</c> or <c>download</c></param>
+            <param name="dryRun">Check the package (all files read and hashed) without lock and installation</param>
+            <param name="cancellationToken">Cancellation token</param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The package is invalid, or the version is installed with different content</exception>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The store is locked or the version is in use</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.Uninstall(System.String,System.String)">
+            <summary>
+            Remove installed versions: each version is moved to the trash folder, then deleted
+            </summary>
+            <param name="packageId">Package identifier (ignoring case)</param>
+            <param name="version">Version, null for all versions</param>
+            <returns>The removed versions; empty when nothing is installed</returns>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The store is locked or a version is in use</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.Plan(PayrollEngine.Lex.Packaging.LexPackageManifest)">
+            <summary>
+            Expected outcome against the installed versions; the directory is the existing version folder
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.Extractor(PayrollEngine.Lex.Packaging.LexPackageArchive,System.Threading.CancellationToken)">
+            <summary>
+            Extraction into the staging folder; valid only while the archive is open
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.CheckContent(PayrollEngine.Lex.Packaging.LexPackageManifest,System.String,System.Collections.Generic.List{System.String})">
+            <summary>
+            Check the snapshots and lookup indexes of a version folder against the manifest
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.ReadFile(System.String,PayrollEngine.Lex.Packaging.PackageFileEntry)">
+            <summary>
+            Read a file of a version folder; its hash must match the manifest
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The file is missing, not readable or differs</exception>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackFinding">
+            <summary>
+            Reason why packing rejects a declaration
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackFinding.Rule">
+            <summary>Violated rule</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackFinding.Satellite">
+            <summary>Satellite name, null for findings of the whole package</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackFinding.Subject">
+            <summary>Subject of the finding: file name, entry key or JSON path; never a secret value</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackFinding.Message">
+            <summary>Reason</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackOptions">
+            <summary>
+            Options of <see cref="M:PayrollEngine.Lex.Packaging.LexPackageBuilder.PackAsync(PayrollEngine.Lex.Packaging.LexPackOptions,System.Threading.CancellationToken)"/>
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackOptions.DeclarationPath">
+            <summary>Path of the declaration lex-package.json</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackOptions.OutputDirectory">
+            <summary>Output folder; default <c>nupkgs</c> next to the declaration</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackOptions.Evidence">
+            <summary>Evidence level that overrides the declaration, null to keep it</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackOptions.DryRun">
+            <summary>Run all checks without writing</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackOptions.Tool">
+            <summary>Tool recorded in the manifest, e.g. <c>pecmd LexPack 1.3.1</c>; default the library name and version</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackOptions.Limits">
+            <summary>Limits, default <see cref="P:PayrollEngine.Lex.Packaging.PackageLimits.Lex"/></summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackResult">
+            <summary>
+            Result of <see cref="M:PayrollEngine.Lex.Packaging.LexPackageBuilder.PackAsync(PayrollEngine.Lex.Packaging.LexPackOptions,System.Threading.CancellationToken)"/>
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.Succeeded">
+            <summary>No finding: the package was written (or, in a dry run, would be written)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.Findings">
+            <summary>All findings, not only the first</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.Notices">
+            <summary>Notes that do not reject the declaration (e.g. omitted files ignored for evidence level snapshot)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.Manifest">
+            <summary>Manifest of the package, null when the declaration was rejected</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.PackagePath">
+            <summary>Path of the package file; in a dry run the path that would be written</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.PackageSha256">
+            <summary>SHA-256 of the package file, null in a dry run</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.PackageSize">
+            <summary>Size of the package file in bytes, 0 in a dry run</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackResult.Snapshots">
+            <summary>Snapshots of the satellites that could be read, by satellite name (entry and file counts of the output)</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackRule">
+            <summary>
+            Rule by which packing rejects a declaration
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Declaration">
+            <summary>The declaration is missing, no valid JSON, violates the schema, has an unknown property or an invalid
+            package identifier or version</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Regulation">
+            <summary>regulation-package.json of the base or of a satellite is missing or has no packageId/regulationName</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.SnapshotMissing">
+            <summary>lex.json or snapshot.json of a satellite is missing or unreadable</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.SnapshotStale">
+            <summary>lex.json, snapshot.json and the files of the .lex folder do not match (the snapshot verification,
+            including the recomputed source hash)</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.OpenEntry">
+            <summary>An entry of the snapshot is open</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.FileMissing">
+            <summary>A content file is missing in the .lex folder, or with evidence level <c>evidence</c> an evidence document
+            that is not listed as omitted</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.OmittedInvalid">
+            <summary>An omitted file names an unknown satellite, a file not in the snapshot, a content file, or has no reason</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.FileConflict">
+            <summary>The same file name with different hashes in the snapshot</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Duplicate">
+            <summary>A satellite is declared twice, or two satellites have the same authority, regulation and validFrom</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Path">
+            <summary>A file or satellite name violates the package path rule</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Limit">
+            <summary>A package limit is exceeded</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Credential">
+            <summary>A credential was detected in snapshot.json</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.VersionExists">
+            <summary>The package file exists already; published versions are immutable</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexRegulationIndex">
+            <summary>
+            Lookup index <c>regulation-index.json</c> of a satellite: the regulations of the Regulation folder with their
+            namespace, lookup names and value keys, so a reader can map an entry key (<c>Lookup.Key[.Property]</c>) to a
+            lookup value without the regulation files. It holds no values.
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexRegulationIndex.Schema">
+            <summary>Format version, 1</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexRegulationIndex.Regulations">
+            <summary>Regulations of the satellite files, in file order</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexRegulationIndex.Build(System.String)">
+            <summary>
+            Index of the Regulation folder of a satellite
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexRegulationIndex.ToBytes">
+            <summary>
+            Deterministic JSON bytes
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexRegulationIndex.Parse(System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Parse an index
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The index is invalid</exception>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageArchiveReader">
+            <summary>
+            Opens a package archive and checks its entries before anything is read: package size, number of entries,
+            paths, duplicates, links and special file types, encryption and compression method. Entry content is read
+            with counting and hashing; the sizes in the ZIP headers are not trusted.
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageArchiveReader.Path">
+            <summary>Full path of the package file</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageArchiveReader.Limits">
+            <summary>Limits of the package</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageArchiveReader.Sha256">
+            <summary>SHA-256 of the package file, lower-case hex</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageArchiveReader.EntryPaths">
+            <summary>File entries (no folder entries) by path</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.Open(System.String,PayrollEngine.Lex.Packaging.PackageLimits)">
+            <summary>
+            Open and check a package archive
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The archive violates a rule or a limit</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.Contains(System.String)">
+            <summary>The archive holds a file entry</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.ReadSmall(System.String,System.Int64)">
+            <summary>
+            Read a small entry (manifest) with a size limit
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">Missing entry or larger than the limit</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.ReadFile(PayrollEngine.Lex.Packaging.PackageFileEntry,System.Threading.CancellationToken)">
+            <summary>
+            Read an entry of a manifest file completely, checking size and hash
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">Missing entry, size or hash differs</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.Copy(PayrollEngine.Lex.Packaging.PackageFileEntry,System.IO.Stream,System.Threading.CancellationToken)">
+            <summary>
+            Copy an entry of a manifest file to a stream while counting and hashing; stops at the first byte
+            beyond the manifest size
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">Missing entry, size or hash differs</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.CheckListed(System.Collections.Generic.IReadOnlyCollection{PayrollEngine.Lex.Packaging.PackageFileEntry},System.String,System.Func{System.String,System.Boolean})">
+            <summary>
+            Check the files of a manifest against the archive: every file present, sizes within the limits,
+            every entry listed (except the manifest and the reserved names)
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">A rule is violated</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.Dispose">
+            <inheritdoc />
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageFileEntry">
+            <summary>
+            File of a package manifest
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageFileEntry.Path">
+            <summary>Path relative to the package root, separator <c>/</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageFileEntry.Sha256">
+            <summary>SHA-256 of the file content, 64 lower-case hex characters</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageFileEntry.Size">
+            <summary>Exact file size in bytes</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageFormatException">
+            <summary>
+            A package, manifest or declaration is invalid: format, path, limit, hash or size violation, a newer format,
+            or the same version installed with different content
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageFormatException.#ctor">
+            <summary>
+            A format exception
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageFormatException.#ctor(System.String)">
+            <summary>
+            A format exception with a message
+            </summary>
+            <param name="message">Message</param>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageFormatException.#ctor(System.String,System.Exception)">
+            <summary>
+            A format exception with a message and its cause
+            </summary>
+            <param name="message">Message</param>
+            <param name="innerException">Cause</param>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageFormatException.#ctor(System.String,System.String)">
+            <summary>
+            A format exception about one entry of the package
+            </summary>
+            <param name="message">Message</param>
+            <param name="entryPath">Path of the entry in the package</param>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageFormatException.EntryPath">
+            <summary>Path of the package entry the problem concerns, null when it concerns the whole package</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageId">
+            <summary>
+            Rules of a package identifier: letters, digits, <c>.</c>, <c>_</c> and <c>-</c>, starting with a letter or digit,
+            at most 128 characters, no trailing <c>.</c> and no <c>..</c>. Identifiers are compared ignoring case.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageId.IdPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at the beginning of the string.<br/>
+            ○ Match an ASCII letter or digit.<br/>
+            ○ Match a character in the set [\-.0-9A-Z_a-z] atomically at most 127 times.<br/>
+            ○ Match if at the end of the string or if before an ending newline.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageId.IsValid(System.String)">
+            <summary>
+            Test a package identifier
+            </summary>
+            <param name="packageId">Package identifier</param>
+            <returns>True for a valid identifier</returns>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageInstaller">
+            <summary>
+            Mechanics shared by the lex and server package stores: finding package and version folders, extracting into a
+            staging folder, committing by one rename and removing versions through the trash folder. The caller holds the
+            store lock.
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageInstaller.MaxWindowsPath">
+            <summary>Maximum length of an absolute target path on Windows</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.FindPackageDirectory(System.String,System.String)">
+            <summary>
+            Folder of a package identifier below a kind folder (ignoring case), null when none exists
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.FindVersionDirectory(System.String,System.String)">
+            <summary>
+            Folder of a version below a package folder (by version order, e.g. 2026.1 equals 2026.1.0), null when none exists
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.PackageDirectories(System.String,System.String)">
+            <summary>
+            Package folders below a kind folder, without folders starting with a dot
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.VersionDirectories(System.String)">
+            <summary>
+            Version folders below a package folder, without folders starting with a dot, by version
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.TargetPath(System.String,System.String)">
+            <summary>
+            Target path of a package file in a folder; the path must stay in the folder and, on Windows, below the
+            path length limit
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The path leaves the folder or is too long</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.Install(PayrollEngine.Lex.Packaging.PackageStore,PayrollEngine.Lex.Packaging.PackageKind,System.String,System.String,System.Action{System.String},PayrollEngine.Lex.Packaging.InstalledRecord,System.String,System.Action{System.String},System.Threading.CancellationToken)">
+            <summary>
+            Extract into a new staging folder, write the installation record, then commit by renaming the staging folder
+            to the version folder. A version to replace is moved to the trash first and moved back when the commit fails.
+            The staging folder is deleted in any case.
+            </summary>
+            <param name="store">Package store, locked by the caller</param>
+            <param name="kind">Package kind</param>
+            <param name="packageId">Package identifier from the manifest</param>
+            <param name="version">Version from the manifest</param>
+            <param name="extract">Writes and checks all package files below the staging folder</param>
+            <param name="record">Installation record, written last</param>
+            <param name="replaceDirectory">Existing version folder to replace, null for none</param>
+            <param name="beforeCommit">Called with the staging folder before the rename (tests)</param>
+            <param name="cancellationToken">Cancellation token</param>
+            <returns>The version folder</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.Uninstall(PayrollEngine.Lex.Packaging.PackageStore,PayrollEngine.Lex.Packaging.PackageKind,System.String,System.String)">
+            <summary>
+            Remove versions of a package: each version is moved to the trash, then deleted; an empty package folder is removed
+            </summary>
+            <param name="store">Package store</param>
+            <param name="kind">Package kind</param>
+            <param name="packageId">Package identifier</param>
+            <param name="version">Version, null for all versions</param>
+            <returns>The removed versions; empty when nothing is installed</returns>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The lock is held or a version is in use</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.CheckFolder(System.String,System.Collections.Generic.IEnumerable{System.String},System.Collections.Generic.ISet{System.String},System.Func{System.String,System.Boolean},System.Collections.Generic.List{System.String})">
+            <summary>
+            Files below a folder that are links, and files not listed (relative paths with forward slashes)
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.CheckFile(System.String,PayrollEngine.Lex.Packaging.PackageFileEntry,System.Boolean)">
+            <summary>
+            Check an installed file against its manifest entry: present, no link, same size, and with
+            <paramref name="hash"/> the same SHA-256
+            </summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageInstallOutcome">
+            <summary>
+            Result of a package installation
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.Installed">
+            <summary>The version was not installed and is installed now</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.AlreadyInstalled">
+            <summary>The same version with the same content (and evidence level) is installed; nothing changed</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.Replaced">
+            <summary>The same version with the same content but another evidence level was replaced</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.DryRun">
+            <summary>Dry run: the package was checked, nothing was written</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageJson">
+            <summary>
+            Reading and writing of the package JSON files. Writers are strict and deterministic (UTF-8 without BOM, LF,
+            two spaces, camelCase, fixed property order); readers ignore unknown properties when the format version is
+            supported and reject a newer format version.
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageJson.SchemaVersion">
+            <summary>Supported format version of all package files</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Sha256Pattern">
+            <remarks>
+            Pattern:<br/>
+            <code>^[0-9a-fA-F]{64}$</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at the beginning of the string.<br/>
+            ○ Match a hexadecimal digit exactly 64 times.<br/>
+            ○ Match if at the end of the string or if before an ending newline.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Write(System.Action{System.Text.Json.Utf8JsonWriter})">
+            <summary>
+            JSON bytes written by the action, with a final line feed
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.WithoutBom(System.Byte[])">
+            <summary>
+            The bytes without a leading UTF-8 byte order mark
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Parse(System.ReadOnlySpan{System.Byte},System.String)">
+            <summary>
+            Parse JSON bytes (a byte order mark is skipped)
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">No valid JSON object</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Schema(System.Text.Json.JsonElement,System.String)">
+            <summary>
+            Check the format version of a package file
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">Missing, invalid or newer format version</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.RequiredString(System.Text.Json.JsonElement,System.String,System.String,System.Collections.Generic.List{System.String})">
+            <summary>Required string property, a problem when missing or empty</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.OptionalString(System.Text.Json.JsonElement,System.String,System.String,System.Collections.Generic.List{System.String})">
+            <summary>Optional string property, a problem when it is no string</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.RequiredSize(System.Text.Json.JsonElement,System.String,System.String,System.Collections.Generic.List{System.String})">
+            <summary>Required non-negative integer property</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Array(System.Text.Json.JsonElement,System.String,System.String,System.Collections.Generic.List{System.String},System.Boolean)">
+            <summary>Array property; a missing array is empty when optional, else a problem</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Object(System.Text.Json.JsonElement,System.String,System.String,System.Collections.Generic.List{System.String},System.Boolean)">
+            <summary>Object property, null when missing (a problem when required)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Join(System.String,System.String)">
+            <summary>JSON path of a property</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.IsSha256(System.String)">
+            <summary>A file hash: 64 hex characters</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.IsPrefixedSha256(System.String)">
+            <summary>A prefixed hash: <c>sha256:</c> and 64 hex characters</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.SameHash(System.String,System.String)">
+            <summary>Hashes are compared ignoring case</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.HashText(System.String)">
+            <summary>Prefixed SHA-256 of a UTF-8 text, lower case</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.Timestamp(System.DateTime)">
+            <summary>Current UTC time in the format of the package files</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.ThrowIfAny(System.Collections.Generic.List{System.String},System.String)">
+            <summary>Throw the collected problems</summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">At least one problem</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.WriteFile(System.Text.Json.Utf8JsonWriter,PayrollEngine.Lex.Packaging.PackageFileEntry)">
+            <summary>Write a file entry (path, sha256, size)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageJson.ReadFile(System.Text.Json.JsonElement,System.String,System.Collections.Generic.List{System.String},PayrollEngine.Lex.Packaging.PackageLimits)">
+            <summary>Read a file entry with path and hash checks</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageKind">
+            <summary>
+            Kind of an installable package; selects the folder of the package store
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageKind.Lex">
+            <summary>Lex package (<c>.lexpkg</c>), folder <c>lex/</c></summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageKind.McpServer">
+            <summary>MCP server package (<c>.mcppkg</c>), folder <c>mcp/</c></summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageLimits">
+            <summary>
+            Limits for reading and installing a package. The same limits apply when a package is written,
+            so every written package can be installed.
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.MaxPackageBytes">
+            <summary>Maximum size of the package file (also for downloads)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.MaxEntries">
+            <summary>Maximum number of archive entries</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.MaxEntryBytes">
+            <summary>Maximum uncompressed size of one file</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.MaxTotalBytes">
+            <summary>Maximum uncompressed size of all files</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.MaxManifestBytes">
+            <summary>Maximum size of the package manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.MaxPathLength">
+            <summary>Maximum length of a relative path in characters</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.MaxSegmentLength">
+            <summary>Maximum length of a path segment in characters</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.Lex">
+            <summary>Limits of a lex package</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageLimits.Server">
+            <summary>Limits of a server package</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackagePath">
+            <summary>
+            Rule for paths inside packages and package manifests: relative to the package root, separator <c>/</c> only,
+            no <c>\</c>, no leading <c>/</c>, no drive, no <c>.</c> or <c>..</c> segment, no empty segment, no control
+            characters, none of <c>: * ? " &lt; &gt; |</c>, no segment of dots or spaces only, no segment ending with a dot
+            or a space, no Windows device name (also with extension). The rule applies on all platforms, so a package
+            installs alike everywhere.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackagePath.Problem(System.String)">
+            <summary>
+            Why a relative path is not permitted, with the limits of a lex package (200 characters per path,
+            128 per segment)
+            </summary>
+            <param name="relativePath">Relative path</param>
+            <returns>The reason, null for a valid path</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackagePath.Problem(System.String,System.Int32,System.Int32)">
+            <summary>
+            Why a relative path is not permitted
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackagePath.SegmentProblem(System.String,System.Int32)">
+            <summary>
+            Why a single path segment (file or folder name) is not permitted, null for a valid segment
+            </summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageStore">
+            <summary>
+            Local package store: one folder per kind (<c>lex/</c>, <c>mcp/</c>) with one folder per package identifier and
+            version. Only the installation methods write to the store; all other consumers read. Folders starting with
+            <c>.</c> (lock, staging, trash, keys) are no packages. Opening a store creates nothing; the first
+            installation creates the folders.
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageStore.Root">
+            <summary>Full path of the store folder</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageStore.LockTimeout">
+            <summary>Maximum time to wait for the store lock</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageStore.StagingDirectory">
+            <summary>Folder of running installations</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageStore.TrashDirectory">
+            <summary>Folder of removed versions before they are deleted</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.DefaultRoot">
+            <summary>
+            Default store folder of the current user: <c>&lt;LocalApplicationData&gt;/PayrollEngine/packages</c>
+            (Windows <c>%LOCALAPPDATA%\PayrollEngine\packages</c>, Linux <c>$XDG_DATA_HOME/PayrollEngine/packages</c> or
+            <c>~/.local/share/PayrollEngine/packages</c>, macOS <c>~/Library/Application Support/PayrollEngine/packages</c>)
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.ProblemOfRoot(System.String,System.Boolean)">
+            <summary>
+            Why a folder is not permitted as package store: not fully qualified, a network (UNC) or device path,
+            control characters, a real target (all links resolved) on a network path, and with
+            <paramref name="rejectNetworkDrive"/> on Windows a network drive. The rule is a hurdle, not a guarantee:
+            the integrity of the packages rests on their hashes.
+            </summary>
+            <param name="root">Store folder</param>
+            <param name="rejectNetworkDrive">Reject a mapped network drive (Windows only)</param>
+            <returns>The reason, null when the folder is permitted</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.Open(System.String,System.Boolean)">
+            <summary>
+            Open a store; nothing is created
+            </summary>
+            <param name="root">Store folder</param>
+            <param name="rejectNetworkDrive">Reject a mapped network drive (Windows only), used for server packages</param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The folder is not permitted (<see cref="M:PayrollEngine.Lex.Packaging.PackageStore.ProblemOfRoot(System.String,System.Boolean)"/>)</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.KindDirectory(PayrollEngine.Lex.Packaging.PackageKind)">
+            <summary>
+            Folder of a package kind: <c>lex</c> or <c>mcp</c> below the store folder
+            </summary>
+            <param name="kind">Package kind</param>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.KindName(PayrollEngine.Lex.Packaging.PackageKind)">
+            <summary>Kind name used for the folder and in installed.json</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.AcquireLock(System.Threading.CancellationToken)">
+            <summary>
+            Acquire the exclusive store lock; waits up to <see cref="P:PayrollEngine.Lex.Packaging.PackageStore.LockTimeout"/>. Creates the store folder.
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The lock is held by another process</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.CleanUp">
+            <summary>
+            Delete the leftovers of earlier runs in the staging and trash folders
+            </summary>
+            <returns>Problems while deleting; they do not stop the caller</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.DeleteEntry(System.String)">
+            <summary>
+            Delete a file or folder; a link is removed without touching its target
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStore.NewFolder(System.String)">
+            <summary>
+            New unique folder name below a store folder
+            </summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageStoreException">
+            <summary>
+            The package store cannot be used: the folder is not permitted, the lock is held by another
+            process, or a version cannot be moved because a file is in use
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStoreException.#ctor">
+            <summary>
+            A store exception
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStoreException.#ctor(System.String)">
+            <summary>
+            A store exception with a message
+            </summary>
+            <param name="message">Message</param>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageStoreException.#ctor(System.String,System.Exception)">
+            <summary>
+            A store exception with a message and its cause
+            </summary>
+            <param name="message">Message</param>
+            <param name="innerException">Cause</param>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.PackageVersion">
+            <summary>
+            Version of a package: two to four numeric parts and an optional pre-release suffix
+            (<c>2026.1</c>, <c>2026.1-beta.3</c>, <c>1.3.1</c>). Ordered by the rules of SemVer 2: numeric parts
+            numerically, missing parts count as 0, a pre-release is lower than the same version without suffix,
+            suffixes are compared by SemVer rules ignoring case.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.VersionPattern">
+            <remarks>
+            Pattern:<br/>
+            <code>^\\d+(\\.\\d+){1,3}(-[0-9A-Za-z][0-9A-Za-z.-]*)?$</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at the beginning of the string.<br/>
+            ○ Match a Unicode digit atomically at least once.<br/>
+            ○ Loop greedily at least 1 and at most 3 times.<br/>
+                ○ 1st capture group.<br/>
+                    ○ Match '.'.<br/>
+                    ○ Match a Unicode digit greedily at least once.<br/>
+            ○ Optional (greedy).<br/>
+                ○ 2nd capture group.<br/>
+                    ○ Match '-'.<br/>
+                    ○ Match an ASCII letter or digit.<br/>
+                    ○ Match a character in the set [\-.0-9A-Za-z] atomically any number of times.<br/>
+            ○ Match if at the end of the string or if before an ending newline.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.TryParse(System.String,PayrollEngine.Lex.Packaging.PackageVersion@)">
+            <summary>
+            Parse a version text
+            </summary>
+            <param name="text">Version text</param>
+            <param name="version">The version, null when the text is no valid version</param>
+            <returns>True for a valid version</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.Parse(System.String)">
+            <summary>
+            Parse a version text
+            </summary>
+            <param name="text">Version text</param>
+            <exception cref="T:System.FormatException">The text is no valid version</exception>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.PackageVersion.IsPrerelease">
+            <summary>The version has a pre-release suffix</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.CompareTo(PayrollEngine.Lex.Packaging.PackageVersion)">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.CompareIdentifier(System.String,System.String)">
+            <summary>Numeric identifiers are lower than alphanumeric identifiers (SemVer 2, rule 11)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.Equals(PayrollEngine.Lex.Packaging.PackageVersion)">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.Equals(System.Object)">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.GetHashCode">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.ToString">
+            <summary>The version text as parsed</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ServerNames">
+            <summary>
+            File names, folder names and platforms of the server package format
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.Extension">
+            <summary>File extension of a server package</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.ManifestFileName">
+            <summary>Manifest in the archive and in an installed version</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.SignatureFileName">
+            <summary>Reserved: detached signature of the manifest</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.ConfigFolder">
+            <summary>Folder of the profiles</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.ServerFolder">
+            <summary>Folder of the program</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.SelfTestFolders">
+            <summary>Folders checked by the self-test of an installation</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.Platforms">
+            <summary>Supported runtime identifiers</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerNames.IsReserved(System.String)">
+            <summary>Reserved entries that a reader ignores</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ServerPackageManifest">
+            <summary>
+            Manifest <c>mcp-package.json</c> of a server package: an installable, self-contained server program
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.PlatformLinePattern">
+            <remarks>
+            Pattern:<br/>
+            <code>^\\d+\\.\\d+$</code><br/>
+            Options:<br/>
+            <code>RegexOptions.CultureInvariant</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at the beginning of the string.<br/>
+            ○ Match a Unicode digit atomically at least once.<br/>
+            ○ Match '.'.<br/>
+            ○ Match a Unicode digit atomically at least once.<br/>
+            ○ Match if at the end of the string or if before an ending newline.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.Schema">
+            <summary>Format version, 1</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.PackageId">
+            <summary>Package identifier</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.Version">
+            <summary>Package version</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.Platform">
+            <summary>Runtime identifier: <c>win-x64</c>, <c>linux-x64</c> or <c>osx-arm64</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.PlatformLine">
+            <summary>Major and minor version of the platform the package belongs to, e.g. <c>1.3</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.Created">
+            <summary>Build time (ISO 8601 UTC)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.EntryPoint">
+            <summary>Path of the executable program, listed in <see cref="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.Files"/></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.Profiles">
+            <summary>Profiles, at least one</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.Files">
+            <summary>All package files except the manifest and the reserved entries, sorted by path</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageManifest.ContentHash">
+            <summary>Content hash (<see cref="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.ComputeContentHash"/>)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.ComputeContentHash">
+            <summary>
+            Compute the content hash: <c>sha256:</c> and the lower-case hex SHA-256 of the UTF-8 text with one line
+            <c>file:&lt;path&gt;:&lt;sha256&gt;</c> per file sorted by path (ordinal), each line ending with a line feed
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.Parse(System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Parse a manifest. Unknown properties are ignored; a newer format version is rejected.
+            </summary>
+            <param name="json">Manifest bytes</param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The manifest is invalid</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.Parse(System.ReadOnlySpan{System.Byte},PayrollEngine.Lex.Packaging.PackageLimits)">
+            <summary>
+            Parse a manifest with the path limits of a package
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.Create(System.String,System.String,System.String,System.String,System.String,System.String,System.Collections.Generic.IEnumerable{PayrollEngine.Lex.Packaging.ServerPackageProfile},System.DateTime)">
+            <summary>
+            Create the manifest of a build folder: every file below the folder except the manifest and the reserved
+            entries, with hash and size, sorted by path
+            </summary>
+            <param name="directory">Build folder with <c>server/</c>, <c>config/</c> and the optional folders</param>
+            <param name="packageId">Package identifier</param>
+            <param name="version">Package version</param>
+            <param name="platform">Runtime identifier</param>
+            <param name="platformLine">Major and minor version of the platform</param>
+            <param name="entryPoint">Path of the executable program</param>
+            <param name="profiles">Profiles</param>
+            <param name="created">Build time</param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The folder or a value violates a rule</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.ToBytes">
+            <summary>
+            Deterministic JSON bytes (UTF-8 without byte order mark, two spaces, line feeds)
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.VerifyInstallation(System.String,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>
+            Self-test of an installation: every listed file below the given folders present with the same size and
+            hash, no unlisted file and no link in these folders
+            </summary>
+            <param name="installDirectory">Installation folder (the folder of mcp-package.json)</param>
+            <param name="folders">Folders to check, default <c>server</c>, <c>context</c>, <c>prompts</c> and <c>schemas</c></param>
+            <returns>The problems, each naming the file; empty for a valid installation</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.CurrentPlatform">
+            <summary>
+            Runtime identifier of this machine
+            </summary>
+            <returns><c>win-x64</c>, <c>linux-x64</c>, <c>osx-arm64</c>, or null for another platform</returns>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ServerPackageProfile">
+            <summary>
+            Profile entry in the manifest of a server package
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageProfile.Name">
+            <summary>Profile name (a path segment, unique ignoring case)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageProfile.File">
+            <summary>Path of the profile file below <c>config/</c>, listed in the package files</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageProfile.Description">
+            <summary>Description of the profile</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ServerPackageStore">
+            <summary>
+            Server packages in the <c>mcp</c> folder of a package store: list, select, verify, install and uninstall versions.
+            The store must not be on a network drive. The same version with a different content hash is rejected.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.#ctor(PayrollEngine.Lex.Packaging.PackageStore)">
+            <summary>
+            Server packages of a store
+            </summary>
+            <param name="store">Package store, opened with <c>rejectNetworkDrive: true</c></param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The store folder is not permitted for server packages</exception>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageStore.Store">
+            <summary>The package store</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageStore.Platform">
+            <summary>Runtime identifier the packages must match (tests)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerPackageStore.BeforeCommit">
+            <summary>Called with the staging folder before it is renamed (tests)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.List(System.String)">
+            <summary>
+            Installed versions with their state; the files are not checked (<see cref="M:PayrollEngine.Lex.Packaging.ServerPackageStore.Verify(PayrollEngine.Lex.Packaging.InstalledServerPackage)"/>). A missing store is empty.
+            </summary>
+            <param name="packageId">Package identifier (ignoring case), null for all packages</param>
+            <returns>Versions sorted by package identifier and version</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.Resolve(System.String,System.String)">
+            <summary>
+            Select an installed version
+            </summary>
+            <param name="packageId">Package identifier (ignoring case), null when exactly one package is installed</param>
+            <param name="version">Version (by version order), null for the default version</param>
+            <returns>The version in any state, null when it is not installed or no version is in state <c>Ok</c></returns>
+            <exception cref="T:System.ArgumentException">No package identifier and several packages are installed</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.Verify(PayrollEngine.Lex.Packaging.InstalledServerPackage)">
+            <summary>
+            Verify an installed version: every file against the manifest (size and hash), no unlisted files, no links,
+            the content hash and the installation record
+            </summary>
+            <param name="package">Installed version</param>
+            <returns>The problems; empty for a valid version</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.InstallAsync(System.String,System.String,System.String,System.Boolean,System.Threading.CancellationToken)">
+            <summary>
+            Install a package file. The platform must match this machine; every profile must be present, readable and
+            free of credentials. Same version with the same content hash: <c>AlreadyInstalled</c>; with a different
+            content hash: rejected.
+            </summary>
+            <param name="packageFile">Package file (<c>.mcppkg</c>)</param>
+            <param name="tool">Installing tool for installed.json, e.g. <c>pecmd McpInstall 1.3.1</c>; default the library</param>
+            <param name="source">Origin for installed.json: <c>file</c> or <c>download</c></param>
+            <param name="dryRun">Check the package (all files read and hashed) without lock and installation</param>
+            <param name="cancellationToken">Cancellation token</param>
+            <returns>The outcome; <see cref="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.DryRun"/> for a dry run</returns>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The package is invalid, does not match the platform, or the version
+            is installed with different content</exception>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The store is locked or the version is in use</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.Uninstall(System.String,System.String)">
+            <summary>
+            Remove installed versions: each version is moved to the trash folder, then deleted
+            </summary>
+            <param name="packageId">Package identifier (ignoring case)</param>
+            <param name="version">Version, null for all versions</param>
+            <returns>The removed versions; empty when nothing is installed</returns>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The store is locked or a version is in use</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.OpenPackage(System.String,PayrollEngine.Lex.Packaging.PackageLimits)">
+            <summary>
+            Open a server package file and check the manifest, the listed entries and the content hash
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The package violates a rule or a limit</exception>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ServerProfile">
+            <summary>
+            Profile file <c>config/&lt;name&gt;.json</c> of a server package: the environment of a server configuration.
+            A profile never holds a secret value; secrets are named only.
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerProfile.PackageStorePlaceholder">
+            <summary>Placeholder for the store folder in environment values</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.ServerProfile.InstallDirectoryPlaceholder">
+            <summary>Placeholder for the installation folder in environment values</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerProfile.Schema">
+            <summary>Format version, 1</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerProfile.Name">
+            <summary>Profile name, equal to the profile entry of the manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerProfile.Description">
+            <summary>Description of the profile</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerProfile.ServerName">
+            <summary>Name of the server entry in the client configuration</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerProfile.Env">
+            <summary>Environment variables; values may use <c>${packageStore}</c> and <c>${installDirectory}</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerProfile.Secrets">
+            <summary>Names of environment variables whose value comes from the secret store of the operator</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerProfile.Read(System.String)">
+            <summary>
+            Read a profile file. Unknown properties are ignored; a newer format version is rejected.
+            </summary>
+            <param name="path">Profile file</param>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The profile is invalid or not readable</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerProfile.Parse(System.ReadOnlySpan{System.Byte},System.String)">
+            <summary>
+            Parse profile bytes
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerProfile.ResolveEnv(System.String,System.String,System.String)">
+            <summary>
+            The environment with resolved placeholders; each secret is set to the secret placeholder
+            </summary>
+            <param name="packageStore">Store folder for <c>${packageStore}</c></param>
+            <param name="installDirectory">Installation folder for <c>${installDirectory}</c></param>
+            <param name="secretPlaceholder">Value written for each secret</param>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.StoreLexSource">
+            <summary>
+            Reads the snapshots of the lex packages installed in a package store, with the answer model of
+            <see cref="T:PayrollEngine.Lex.ILexSource"/> (<see cref="T:PayrollEngine.Lex.SnapshotLexInfo"/>). All versions are loaded once when the source is
+            created; versions without installation record are skipped, damaged or unreadable versions are listed with
+            their error. The manifest identifier is <c>&lt;packageId&gt;@&lt;version&gt;/&lt;authority&gt;/&lt;regulation&gt;/&lt;validFrom&gt;</c>.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.#ctor(PayrollEngine.Lex.Packaging.LexPackageStore,System.Boolean)">
+            <summary>
+            Load the installed lex packages of a store
+            </summary>
+            <param name="store">Lex package store</param>
+            <param name="verifyOnLoad">Verify each version (all files except evidence documents) and treat a version
+            with a problem as damaged; snapshots and indexes are always checked against the manifest</param>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.StoreLexSource.Packages">
+            <summary>The installed versions with state and reason; a version that failed to load is <c>Damaged</c></summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.SourceHash(System.String)">
+            <summary>
+            Source hash of a satellite snapshot
+            </summary>
+            <param name="manifestId">Manifest identifier</param>
+            <returns>The source hash, null for an unknown manifest</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.Index(System.String)">
+            <summary>
+            Lookup index of a satellite
+            </summary>
+            <param name="manifestId">Manifest identifier</param>
+            <returns>The index, null for an unknown manifest</returns>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.ListManifestsAsync(System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.GetManifestAsync(System.String,System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.GetEntriesAsync(System.String,System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.GetEntryAsync(System.String,System.String,System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.ManifestId(System.String,System.String,PayrollEngine.Lex.Packaging.LexPackageSatellite)">
+            <summary>
+            Manifest identifier of a satellite in an installed version
+            </summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ZipDirectory">
+            <summary>
+            Reads the central directory of a ZIP archive for the values the framework archive does not expose
+            (compression method, general purpose flags), in the order of the directory
+            </summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ZipDirectory.Entry">
+            <summary>Compression method and flags of one directory entry</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ZipDirectory.Entry.#ctor(System.UInt16,System.UInt16)">
+            <summary>Compression method and flags of one directory entry</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ZipDirectory.Entry.IsSupportedMethod">
+            <summary>Stored (0) or Deflate (8)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ZipDirectory.Entry.IsEncrypted">
+            <summary>Encryption flag (bit 0) or strong encryption (bit 6)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ZipDirectory.Read(System.IO.Stream)">
+            <summary>
+            Entries of the central directory in directory order
+            </summary>
+            <exception cref="T:System.IO.InvalidDataException">No valid central directory</exception>
+        </member>
         <member name="T:PayrollEngine.Lex.PdfReader">
             <summary>
             Reads the text layer of a PDF, one section per page (heading <c>Page N</c>) and the values
@@ -2965,6 +5055,9 @@
         </member>
         <member name="P:PayrollEngine.Lex.RegulationData.ValidFromTokens">
             <summary>validFrom tokens of all regulations</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.RegulationData.Regulations">
+            <summary>Named regulations of all files in file order, each name once, with the namespace it declares</summary>
         </member>
         <member name="T:PayrollEngine.Lex.RegulationFile">
             <summary>
@@ -3053,6 +5146,12 @@
         </member>
         <member name="P:PayrollEngine.Lex.RegulationLookup.File">
             <summary>File of the lookup</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.RegulationLookup.Regulation">
+            <summary>Name of the regulation that holds the lookup, null when the regulation has no name</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.RegulationLookup.RegulationNamespace">
+            <summary>Namespace declared by the regulation that holds the lookup, null without</summary>
         </member>
         <member name="P:PayrollEngine.Lex.RegulationLookup.RangeMode">
             <summary>Text of the rangeMode property, null without</summary>
@@ -3655,6 +5754,30 @@
         </member>
         <member name="P:PayrollEngine.Lex.SnapshotFileResult.LiveSourcesUnreadable">
             <summary>Live sources that could not be read (no change detection)</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.SnapshotLexInfo">
+            <summary>
+            Maps a snapshot to the answer model of <see cref="T:PayrollEngine.Lex.ILexSource"/>; the same mapping for every source that reads
+            snapshots. A snapshot is a sealed state: its state is <see cref="F:PayrollEngine.Lex.LexSnapshotState.Current"/>, every entry is
+            <see cref="F:PayrollEngine.Lex.LexEntrySnapshotState.Current"/>. A snapshot holds no languages and no exclusions.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.SnapshotLexInfo.ManifestInfo(PayrollEngine.Lex.Snapshot,System.String,System.String,System.String)">
+            <summary>
+            Summary of a snapshot
+            </summary>
+            <param name="snapshot">Snapshot</param>
+            <param name="manifestId">Manifest identifier in the source</param>
+            <param name="satellite">Satellite name</param>
+            <param name="contentHash">Content hash reported for the snapshot (e.g. the content hash of its package)</param>
+        </member>
+        <member name="M:PayrollEngine.Lex.SnapshotLexInfo.EntryInfos(PayrollEngine.Lex.Snapshot,System.String,System.String)">
+            <summary>
+            All entries of a snapshot in document order
+            </summary>
+            <param name="snapshot">Snapshot</param>
+            <param name="manifestId">Manifest identifier in the source</param>
+            <param name="contentHash">Content hash reported for the snapshot</param>
         </member>
         <member name="T:PayrollEngine.Lex.SnapshotOperation">
             <summary>
@@ -5082,6 +7205,16 @@
             <param name="snapshot">Snapshot (snapshot.json)</param>
             <param name="lexDirectory">Directory containing lex.json and snapshot.json</param>
         </member>
+        <member name="M:PayrollEngine.Lex.Verifier.Verify(PayrollEngine.Lex.Manifest,PayrollEngine.Lex.Snapshot,System.String,System.Collections.Generic.ISet{System.String})">
+            <summary>
+            Verify the snapshot; files of the snapshot that are absent in the .lex folder and named in
+            <paramref name="absentFiles"/> are not reported, the source hash takes their hash from the snapshot
+            </summary>
+            <param name="manifest">Manifest (lex.json)</param>
+            <param name="snapshot">Snapshot (snapshot.json)</param>
+            <param name="lexDirectory">Directory containing lex.json and snapshot.json</param>
+            <param name="absentFiles">Local file names that may be missing, null for none</param>
+        </member>
         <member name="M:PayrollEngine.Lex.Verifier.VerifyVerification(System.Collections.Generic.List{System.String},PayrollEngine.Lex.Entry,PayrollEngine.Lex.Entry,PayrollEngine.Lex.Snapshot)">
             <summary>
             The verification record of an entry must be the same in lex.json and in the snapshot
@@ -5092,7 +7225,7 @@
             Header fields must match exactly
             </summary>
         </member>
-        <member name="M:PayrollEngine.Lex.Verifier.ComputeSourceHash(PayrollEngine.Lex.Manifest,System.String,System.Collections.Generic.List{System.String})">
+        <member name="M:PayrollEngine.Lex.Verifier.ComputeSourceHash(PayrollEngine.Lex.Manifest,System.String,System.Collections.Generic.List{System.String},System.Collections.Generic.IReadOnlyDictionary{System.String,System.String})">
             <summary>
             Recompute the source hash. Returns null when a file needed for the hash is missing (reported in errors).
             Evidence copies in the .lex folder are the reference; an original outside .lex that differs from its copy is reported.
@@ -5458,6 +7591,617 @@
         </member>
         <member name="P:PayrollEngine.Lex.YearMention.Text">
             <summary>Line text (trimmed, shortened)</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.UrlPattern_0">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the UrlPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.UrlPattern_0.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.UrlPattern_0.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.UrlPattern_0.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.UrlPattern_0.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.UrlPattern_0.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.UrlPattern_0.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.UrlPattern_0.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.UrlPattern_0.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BearerPattern_1">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the BearerPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.BearerPattern_1.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BearerPattern_1.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BearerPattern_1.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BearerPattern_1.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BearerPattern_1.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BearerPattern_1.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BearerPattern_1.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BearerPattern_1.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BasicPattern_2">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the BasicPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.BasicPattern_2.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BasicPattern_2.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BasicPattern_2.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BasicPattern_2.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BasicPattern_2.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BasicPattern_2.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BasicPattern_2.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BasicPattern_2.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AuthorizationPattern_3">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the AuthorizationPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AuthorizationPattern_3.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AssignmentPattern_4">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the AssignmentPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.AssignmentPattern_4.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AssignmentPattern_4.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AssignmentPattern_4.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AssignmentPattern_4.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AssignmentPattern_4.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AssignmentPattern_4.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AssignmentPattern_4.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AssignmentPattern_4.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the PrivateKeyPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrivateKeyPattern_5.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.JwtPattern_6">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the JwtPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.JwtPattern_6.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.JwtPattern_6.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.JwtPattern_6.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.JwtPattern_6.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.JwtPattern_6.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.JwtPattern_6.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.JwtPattern_6.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.JwtPattern_6.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GitHubPattern_7">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the GitHubPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.GitHubPattern_7.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitHubPattern_7.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GitHubPattern_7.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitHubPattern_7.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GitHubPattern_7.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitHubPattern_7.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitHubPattern_7.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitHubPattern_7.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GitLabPattern_8">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the GitLabPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.GitLabPattern_8.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitLabPattern_8.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GitLabPattern_8.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitLabPattern_8.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GitLabPattern_8.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitLabPattern_8.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitLabPattern_8.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GitLabPattern_8.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SlackPattern_9">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the SlackPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.SlackPattern_9.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SlackPattern_9.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SlackPattern_9.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SlackPattern_9.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SlackPattern_9.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SlackPattern_9.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SlackPattern_9.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SlackPattern_9.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AwsKeyPattern_10">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the AwsKeyPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.AwsKeyPattern_10.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.StripePattern_11">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the StripePattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.StripePattern_11.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StripePattern_11.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.StripePattern_11.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StripePattern_11.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.StripePattern_11.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StripePattern_11.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StripePattern_11.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.StripePattern_11.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.IdPattern_12">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the IdPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.IdPattern_12.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.IdPattern_12.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.IdPattern_12.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.IdPattern_12.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.IdPattern_12.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.IdPattern_12.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.IdPattern_12.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.IdPattern_12.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Sha256Pattern_13">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the Sha256Pattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Sha256Pattern_13.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Sha256Pattern_13.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Sha256Pattern_13.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Sha256Pattern_13.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Sha256Pattern_13.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Sha256Pattern_13.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Sha256Pattern_13.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Sha256Pattern_13.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.VersionPattern_14">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the VersionPattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.VersionPattern_14.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.VersionPattern_14.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.VersionPattern_14.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.VersionPattern_14.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.VersionPattern_14.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.VersionPattern_14.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.VersionPattern_14.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.VersionPattern_14.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PlatformLinePattern_15">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the PlatformLinePattern method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PlatformLinePattern_15.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Utilities">
+            <summary>Helper methods used by generated <see cref="T:System.Text.RegularExpressions.Regex"/>-derived implementations.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_defaultTimeout">
+            <summary>Default timeout value set in <see cref="T:System.AppContext"/>, or <see cref="F:System.Text.RegularExpressions.Regex.InfiniteMatchTimeout"/> if none was set.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_hasTimeout">
+            <summary>Whether <see cref="F:System.Text.RegularExpressions.Generated.Utilities.s_defaultTimeout"/> is non-infinite.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsBoundaryWordChar(System.Char)">
+            <summary>Determines whether the specified index is a boundary word character.</summary>
+            <remarks>This is the same as \w plus U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER.</remarks>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsPostWordCharBoundary(System.ReadOnlySpan{System.Char},System.Int32)">
+            <summary>Determines whether the specified index is a boundary.</summary>
+            <remarks>This variant is only employed when the previous character has already been validated as a word character.</remarks>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsPreWordCharBoundary(System.ReadOnlySpan{System.Char},System.Int32)">
+            <summary>Determines whether the specified index is a boundary.</summary>
+            <remarks>This variant is only employed when the subsequent character will separately be validated as a word character.</remarks>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPop(System.Int32[],System.Int32@,System.Int32@,System.Int32@)">
+            <summary>Pops 2 values from the backtracking stack.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPush(System.Int32[]@,System.Int32@,System.Int32)">
+            <summary>Pushes 1 value onto the backtracking stack.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPush(System.Int32[]@,System.Int32@,System.Int32,System.Int32)">
+            <summary>Pushes 2 values onto the backtracking stack.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPush(System.Int32[]@,System.Int32@,System.Int32,System.Int32,System.Int32)">
+            <summary>Pushes 3 values onto the backtracking stack.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.WordCategoriesMask">
+            <summary>Provides a mask of Unicode categories that combine to form [\w].</summary>
+        </member>
+        <member name="P:System.Text.RegularExpressions.Generated.Utilities.WordCharBitmap">
+            <summary>Gets a bitmap for whether each character 0 through 127 is in [\w]</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiHexDigits">
+            <summary>Supports searching for characters in or not in "0123456789ABCDEFabcdef".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiLettersAndDigits">
+            <summary>Supports searching for characters in or not in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiLettersAndDigitsAndDash">
+            <summary>Supports searching for characters in or not in "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiLettersAndDigitsAndDashDot">
+            <summary>Supports searching for characters in or not in "-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiLettersAndDigitsAndDashUnderscore">
+            <summary>Supports searching for characters in or not in "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_asciiWordChars">
+            <summary>Supports searching for characters in or not in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_ascii_100FF03FEFFFF0700000000">
+            <summary>Supports searching for characters in or not in " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfAnyStrings_OrdinalIgnoreCase_469A4B25772888243F9CAB18DA0A771EF30A257FF5635CBA065563B048ABEC3E">
+            <summary>Supports searching for the specified strings.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_A64DAC029B0DA501025A341B6A7080E38E5AC0CE0E0C9663DEAAD6A6E60D5F77">
+            <summary>Supports searching for the string "-----BEGIN ".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_AKIA_Ordinal">
+            <summary>Supports searching for the string "AKIA".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_CD0E171EA3CED703D82838D44BAB63DD2C84C41094E97FA5AFCBDD80A42F37A4">
+            <summary>Supports searching for the string "glpat-".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_authorization_OrdinalIgnoreCase">
+            <summary>Supports searching for the string "authorization".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_basic_OrdinalIgnoreCase">
+            <summary>Supports searching for the string "basic".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_bearer_OrdinalIgnoreCase">
+            <summary>Supports searching for the string "bearer".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_eyJ_Ordinal">
+            <summary>Supports searching for the string "eyJ".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_http_OrdinalIgnoreCase">
+            <summary>Supports searching for the string "http".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_sk_live__Ordinal">
+            <summary>Supports searching for the string "sk_live_".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_xox_Ordinal">
+            <summary>Supports searching for the string "xox".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_nonAscii_5FCE54BE4632E5432893E8130D14A90DD76FDB8E77727189CAE4E87CB57F9FB2">
+            <summary>Supports searching for characters in or not in "+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz~K".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_nonAscii_816089D9A81487CF2324FAA37A9F5B821663AA6172952E6510E5B583F5E54B69">
+            <summary>Supports searching for characters in or not in "+/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzK".</summary>
         </member>
     </members>
 </doc>

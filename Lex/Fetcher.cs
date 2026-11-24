@@ -245,6 +245,7 @@ public static class Fetcher
     /// <summary>
     /// Full path with every link in the path resolved to its final target
     /// </summary>
+    // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local
     private static string RealPath(string fullPath, int depth)
     {
         if (depth > MaxLinkDepth)

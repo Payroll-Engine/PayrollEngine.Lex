@@ -208,7 +208,9 @@ internal static class RegulationReader
     private static void ReadRegulation(ref Utf8JsonReader reader, Context context)
     {
         string regulationName = null;
+        string regulationNamespace = null;
         string validFrom = null;
+        var firstLookup = context.Data.Lookups.Count;
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
             var name = reader.GetString();
@@ -256,6 +258,7 @@ internal static class RegulationReader
                 {
                     // several regulations in one file: the first namespace wins
                     context.Namespace ??= ns;
+                    regulationNamespace = ns;
                 }
             }
             else
@@ -265,6 +268,17 @@ internal static class RegulationReader
         }
         context.Data.Name ??= regulationName;
         context.Data.ValidFrom ??= validFrom;
+
+        // the name may follow the lookups: the owner is assigned after the object is read
+        for (var i = firstLookup; i < context.Data.Lookups.Count; i++)
+        {
+            context.Data.Lookups[i].Regulation = regulationName;
+            context.Data.Lookups[i].RegulationNamespace = regulationNamespace;
+        }
+        if (regulationName != null && !context.Data.Regulations.Any(x => string.Equals(x.Name, regulationName, StringComparison.Ordinal)))
+        {
+            context.Data.Regulations.Add((regulationName, regulationNamespace));
+        }
     }
 
     /// <summary>

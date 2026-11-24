@@ -14,6 +14,7 @@ public interface ILexSource
     /// Summaries of all manifests of the source; a manifest that cannot be read is listed with its error
     /// </summary>
     /// <param name="cancellationToken">Cancellation token</param>
+    // ReSharper disable once UnusedMemberInSuper.Global
     Task<IReadOnlyList<LexManifestInfo>> ListManifestsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -22,6 +23,7 @@ public interface ILexSource
     /// <param name="manifestId">Manifest identifier (<see cref="LexManifestInfo.Id"/>)</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>The summary, null for an unknown manifest</returns>
+    // ReSharper disable once UnusedMemberInSuper.Global
     Task<LexManifestInfo> GetManifestAsync(string manifestId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -30,6 +32,7 @@ public interface ILexSource
     /// <param name="manifestId">Manifest identifier</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>The entries, null for an unknown or unreadable manifest</returns>
+    // ReSharper disable once UnusedMemberInSuper.Global
     Task<IReadOnlyList<LexEntryInfo>> GetEntriesAsync(string manifestId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -39,5 +42,6 @@ public interface ILexSource
     /// <param name="key">Entry key</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>The entry, null for an unknown manifest or key</returns>
+    // ReSharper disable once UnusedMemberInSuper.Global
     Task<LexEntryInfo> GetEntryAsync(string manifestId, string key, CancellationToken cancellationToken = default);
 }

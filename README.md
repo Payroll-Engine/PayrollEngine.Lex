@@ -370,6 +370,108 @@ var cycle = await RolloverCycle.GetAsync("XX.Test", new DateTime(2027, 1, 1), ge
 
 ---
 
+## Lex Packages
+
+A lex package (`.lexpkg`) delivers the snapshots of the data regulation satellites of one regulation version without
+`lex.json`. Namespace `PayrollEngine.Lex.Packaging`.
+
+### Declaration and Pack
+
+The declaration `lex-package.json` lies next to `regulation-package.json` of the base regulation. It is read strictly
+(unknown properties are errors); paths are relative to the declaration and may use `\` or `/`. Schema:
+`https://payrollengine.org/schemas/lex-package/v1.json` (embedded, `LexPackageDeclaration.SchemaJson`; published at
+build as `PayrollEngine.LexPackage.schema.json`).
+
+```json
+{
+  "$schema": "https://payrollengine.org/schemas/lex-package/v1.json",
+  "schema": 1,
+  "packageId": "Example.Regulation.XX.Lex",
+  "version": "2026.1",
+  "satellites": [ "Data.Tax.2025", "Data.Tax.2026" ],
+  "evidence": "snapshot",
+  "license": "LICENSE.txt"
+}
+```
+
+| Evidence level | Content |
+|:---|:---|
+| `snapshot` (default) | `snapshot.json`, the lookup index `regulation-index.json` and the content files of each satellite |
+| `evidence` | additionally the evidence documents; a missing document must be listed in `omittedFiles` with a reason |
+
+`LexPackageBuilder.PackAsync` checks the satellites and writes `<packageId>.<version>.lexpkg` (default folder `nupkgs`
+next to the declaration). The package is deterministic: the same state gives the same bytes (sorted entries, fixed
+entry time, `created` is the latest snapshot time). Rules (`LexPackRule`): the snapshot must match `lex.json` and the
+`.lex` folder, no open entries, no credentials in the snapshot (findings never show the value), path rule and limits,
+and a published version is never overwritten. The content hash of the manifest covers the satellites, snapshots,
+indexes and content files, not the evidence level: two packages of the same state have the same content hash.
+
+```csharp
+using PayrollEngine.Lex.Packaging;
+
+var packed = await LexPackageBuilder.PackAsync(new LexPackOptions { DeclarationPath = declarationPath });
+if (!packed.Succeeded)
+{
+    foreach (var finding in packed.Findings)
+    {
+        Console.WriteLine($"{finding.Rule} {finding.Satellite} {finding.Subject}: {finding.Message}");
+    }
+}
+
+// read a package without installation: every file against the manifest and the snapshots
+using var archive = LexPackageArchive.Open(packed.PackagePath);
+var problems = archive.Verify();
+var snapshot = archive.ReadSnapshot("Data.Tax.2026");
+var index = archive.ReadIndex("Data.Tax.2026");
+```
+
+### Package Store
+
+Installed packages live in a package store, by default per user below `<LocalApplicationData>/PayrollEngine/packages`
+(`PackageStore.DefaultRoot`). The store path must be fully qualified and local: UNC and device paths are rejected
+(`PackageStore.ProblemOfRoot`). The library reads no environment variable.
+
+```
+<store>/
+├── .lock                         # Lock of the installing commands
+├── .staging/, .trash/            # Work folders of installations and removals
+└── lex/<packageId>/<version>/
+    ├── lex-package.json          # Manifest
+    ├── installed.json            # Installation record, written last
+    ├── LICENSE.txt
+    └── satellites/<name>/snapshot.json, regulation-index.json, files/
+```
+
+An installation takes the store lock, extracts into a staging folder with path, size and hash checks and becomes
+visible by one rename; an aborted installation leaves the store unchanged. The same version with the same content
+hash is `AlreadyInstalled` (another evidence level is `Replaced`); the same version with a different content hash is
+rejected. Without version, the default version is the highest version without pre-release suffix, otherwise the
+highest pre-release.
+
+```csharp
+var store = new LexPackageStore(PackageStore.Open(PackageStore.DefaultRoot()));
+var installed = await store.InstallAsync("Example.Regulation.XX.Lex.2026.1.lexpkg", "MyTool 1.0", "file");
+foreach (var package in store.List())
+{
+    Console.WriteLine($"{package.PackageId} {package.Version}{(package.IsDefault ? " *" : "")} {package.State} {package.Reason}");
+}
+var problems = store.Verify(store.Resolve("Example.Regulation.XX.Lex"), includeEvidence: true);
+var removed = store.Uninstall("Example.Regulation.XX.Lex", "2026.1");
+
+// read the installed snapshots with the ILexSource answer model
+var source = new StoreLexSource(store);
+var entries = await source.GetEntriesAsync("Example.Regulation.XX.Lex@2026.1/XX/Data.Tax/2026-01-01");
+```
+
+### Server Packages
+
+A server package (`.mcppkg`) holds a self-contained server program for one platform with its profiles
+(`ServerPackageManifest`, `ServerProfile`). `ServerPackageStore` installs it below `<store>/mcp/` with the same
+mechanics; the store must not be on a network drive. `ServerPackageManifest.VerifyInstallation` is the self-test of
+an installed server.
+
+---
+
 ## Project Structure
 
 ```
@@ -389,6 +491,9 @@ PayrollEngine.Lex/
 │   ├── TableComparer.cs, ArchiveWriter.cs # Table differences, deterministic ZIP archives
 │   ├── Rollover.cs, RolloverCycle.cs # LexRollover
 │   ├── *Operation.cs                 # Workflow operations with result models
+│   ├── SnapshotLexInfo.cs            # Snapshot mapped to the ILexSource answer model
+│   ├── Packaging/                    # Lex and server packages, package store, StoreLexSource
+│   ├── lex-package.schema.json       # Schema of the package declaration (embedded resource)
 │   └── LexVocabulary/                # Language files
 ├── Lex.Tests/                    # Unit tests
 ├── Directory.Build.props         # Shared build properties

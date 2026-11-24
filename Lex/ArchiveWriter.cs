@@ -55,6 +55,25 @@ internal static class ArchiveWriter
     }
 
     /// <summary>
+    /// Write the entries as archive to a stream, with the same rules as <see cref="Write(IEnumerable{ValueTuple{string, byte[]}})"/>;
+    /// the content of each entry is streamed, so entries larger than an array fit
+    /// </summary>
+    /// <param name="output">Target stream, left open</param>
+    /// <param name="entries">Entry names with a function that opens the content</param>
+    internal static void Write(Stream output, IEnumerable<(string Name, Func<Stream> Open)> entries)
+    {
+        using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
+        foreach (var (name, open) in entries.OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+            entry.LastWriteTime = EntryTime;
+            using var target = entry.Open();
+            using var source = open();
+            source.CopyTo(target);
+        }
+    }
+
+    /// <summary>
     /// Archive bytes with replaced entries; the other entries are kept
     /// </summary>
     /// <param name="path">Existing archive</param>

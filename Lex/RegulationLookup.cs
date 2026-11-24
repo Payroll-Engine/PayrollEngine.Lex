@@ -14,6 +14,12 @@ internal sealed class RegulationLookup
     /// <summary>File of the lookup</summary>
     internal RegulationFile File { get; init; }
 
+    /// <summary>Name of the regulation that holds the lookup, null when the regulation has no name</summary>
+    internal string Regulation { get; set; }
+
+    /// <summary>Namespace declared by the regulation that holds the lookup, null without</summary>
+    internal string RegulationNamespace { get; set; }
+
     /// <summary>Text of the rangeMode property, null without</summary>
     internal string RangeMode { get; init; }
 

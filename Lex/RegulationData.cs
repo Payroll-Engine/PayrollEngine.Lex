@@ -24,4 +24,7 @@ internal sealed class RegulationData
 
     /// <summary>validFrom tokens of all regulations</summary>
     internal List<RegulationToken> ValidFromTokens { get; } = [];
+
+    /// <summary>Named regulations of all files in file order, each name once, with the namespace it declares</summary>
+    internal List<(string Name, string Namespace)> Regulations { get; } = [];
 }

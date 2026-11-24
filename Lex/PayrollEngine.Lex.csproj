@@ -34,6 +34,11 @@
 		<EmbeddedResource Include="lex.schema.json" LogicalName="PayrollEngine.Lex.lex.schema.json" />
 	</ItemGroup>
 
+	<!-- lex-package.json declaration schema, read by LexPackageDeclaration.SchemaJson -->
+	<ItemGroup>
+		<EmbeddedResource Include="lex-package.schema.json" LogicalName="PayrollEngine.Lex.lex-package.schema.json" />
+	</ItemGroup>
+
 	<!-- include xml documention files to the nuget package -->
 	<ItemGroup>
 		<None Include="$(OutputDir)*.xml" Pack="true">
@@ -55,6 +60,7 @@
 	<Target Name="PublishJsonSchema" AfterTargets="Build" Condition="exists('$(PayrollEngineSchemaDir)')">
 		<Message Importance="High" Text="Publish schema..." />
 		<Copy SourceFiles="$(ProjectDir)lex.schema.json" DestinationFiles="$(PayrollEngineSchemaDir)\PayrollEngine.Lex.schema.json" SkipUnchangedFiles="true" />
+		<Copy SourceFiles="$(ProjectDir)lex-package.schema.json" DestinationFiles="$(PayrollEngineSchemaDir)\PayrollEngine.LexPackage.schema.json" SkipUnchangedFiles="true" />
 	</Target>
 
 	<!-- publish package -->
