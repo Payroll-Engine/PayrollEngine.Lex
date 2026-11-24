@@ -45,7 +45,8 @@ internal sealed class PackageFixture : IDisposable
 
     /// <summary>Create a satellite with snapshot</summary>
     internal async Task AddSatellite(string satellite = "Data.Tax.2026", string validFrom = "2026-01-01", string rate = "7.5",
-        string quote = null)
+        string quote = null, bool extraEntry = false, string sourceDescription = "Tax guide", string indexKey = null,
+        string unit = null)
     {
         var directory = SatelliteDirectory(satellite);
         Directory.CreateDirectory(Path.Combine(directory, "Regulation"));
@@ -55,7 +56,8 @@ internal sealed class PackageFixture : IDisposable
         await File.WriteAllTextAsync(Path.Combine(directory, "Regulation", "Tax.json"),
             "{ \"tenants\": [ { \"regulations\": [ { \"name\": \"" + satellite + "\", \"namespace\": \"XX\", \"validFrom\": \"" +
             validFrom + "T00:00:00Z\", \"lookups\": [ { \"name\": \"TaxRates\", \"values\": [ " +
-            "{ \"key\": \"A\", \"value\": \"1\" }, { \"key\": \"B\", \"value\": \"2\" } ] } ] } ] } ] }");
+            "{ \"key\": \"A\", \"value\": \"1\" }, { \"key\": \"B\", \"value\": \"2\" }" +
+            (indexKey != null ? ", { \"key\": \"" + indexKey + "\", \"value\": \"3\" }" : string.Empty) + " ] } ] } ] } ] }");
         await File.WriteAllTextAsync(Path.Combine(LexDirectory(satellite), ContentFileName), "{ \"A\": " + rate + ", \"B\": 8.5 }");
         File.WriteAllBytes(Path.Combine(LexDirectory(satellite), EvidenceFileName), [1, 2, 3, 4]);
         var manifest = new Manifest
@@ -64,20 +66,23 @@ internal sealed class PackageFixture : IDisposable
             Regulation = "Data.Tax",
             ValidFrom = validFrom,
             Provider = "Example Tax Authority",
-            Sources = [new Source { Url = "https://example.org/tax-guide", Description = "Tax guide" }],
+            Sources = [new Source { Url = "https://example.org/tax-guide", Description = sourceDescription }],
             Values =
             [
                 new Entry
                 {
                     Key = "TaxRates.A", Content = rate, SourceUrls = ["https://example.org/tax-guide"], SourceLocation = "p. 1",
-                    LegalReference = "Tax Act s. 1", SourceQuote = quote,
+                    LegalReference = "Tax Act s. 1", SourceQuote = quote, Unit = unit,
                     Verification = new Verification { Mode = Verification.ModeAuto, VerifiedOn = "2026-01-10", Method = "Test 1.0" }
                 },
                 new Entry
                 {
                     Key = "TaxRates.All", ContentFile = ContentFileName, SourceUrls = ["https://example.org/tax-guide"],
                     SourceLocation = "p. 2", LegalReference = "Tax Act s. 2"
-                }
+                },
+                ..extraEntry
+                    ? [new Entry { Key = "TaxRates.B", Content = "2", SourceUrls = ["https://example.org/tax-guide"], SourceLocation = "p. 3" }]
+                    : Array.Empty<Entry>()
             ],
             Files = [new EvidenceFile { FileName = EvidenceFileName }]
         };

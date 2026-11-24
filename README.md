@@ -463,6 +463,38 @@ var source = new StoreLexSource(store);
 var entries = await source.GetEntriesAsync("Example.Regulation.XX.Lex@2026.1/XX/Data.Tax/2026-01-01");
 ```
 
+### Comparing Versions
+
+`LexPackageDiff.Compare` compares two package versions, given as opened package files (`LexPackageArchive`) or as
+installed versions (`InstalledLexPackage`), optionally for one satellite. It reads the snapshots and lookup indexes
+only, never the evidence documents, so a package at the `snapshot` level and the same package at the `evidence`
+level show no difference. Every list of the result is sorted (ordinal); the same input gives the same result.
+
+- **Satellites** by name: `Added`, `Removed`, `Changed` (other source hash, entries, sources or index) or `Unchanged`.
+  For an added or removed satellite the lists hold everything it contains.
+- **Entries** by key: `Added`, `Removed` or `Changed`; `Fields` names the changed fields among `content`, `contentFile`,
+  `contentMap` (the file hash, not the file name), `unit`, `sourceUrls`, `sourceLocation`, `sourceQuote`,
+  `referenceYear`, `legalReference`, `documentRef`, `verification` and `open`.
+- **Sources** by URL: `Added`, `Removed` or `Changed` (description, legal basis, review rule, official flag).
+- **Lookup index**: added and removed lookups (`Key` is null) and value keys.
+
+```csharp
+using var a = LexPackageArchive.Open("Example.Regulation.XX.Lex.2026.1.lexpkg");
+using var b = LexPackageArchive.Open("Example.Regulation.XX.Lex.2026.2.lexpkg");
+var diff = LexPackageDiff.Compare(a, b, satellite: "Data.Tax.2026");
+foreach (var entry in diff.Satellites.SelectMany(x => x.Entries))
+{
+    Console.WriteLine($"{entry.Kind} {entry.Key} {string.Join(", ", entry.Fields)}");
+}
+
+// installed versions
+var changes = LexPackageDiff.Compare(store.Resolve("Example.Regulation.XX.Lex", "2026.1"),
+    store.Resolve("Example.Regulation.XX.Lex", "2026.2"));
+```
+
+An unknown satellite name throws `ArgumentException`; a version that is not in state `Ok`, or a file that differs from
+the manifest, throws `PackageFormatException`.
+
 ### Server Packages
 
 A server package (`.mcppkg`) holds a self-contained server program for one platform with its profiles

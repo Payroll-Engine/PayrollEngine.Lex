@@ -3394,6 +3394,66 @@
         <member name="M:PayrollEngine.Lex.Packaging.InstalledVersionReader.SameVersion(System.String,System.String)">
             <summary>Two versions are equal by version order, or as text ignoring case</summary>
         </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexDiffComparer">
+            <summary>
+            Comparison of one satellite between two versions: entries, sources and lookup index. A missing side
+            (added or removed satellite) is an empty snapshot and index.
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexDiffComparer.FieldNames">
+            <summary>The compared entry fields in the order they are reported</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexDiffComparer.FileId(System.String,System.Collections.Generic.Dictionary{System.String,System.String})">
+            <summary>
+            Identity of a content file or map: the hash recorded in the snapshot (with the entry name of an archive
+            reference), so a renamed file with the same content is not a difference
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexDiffComparer.Lookups(PayrollEngine.Lex.Packaging.LexRegulationIndex)">
+            <summary>The value keys of each lookup name across the regulations of an index</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexDiffKind">
+            <summary>
+            Kind of a difference between two lex package versions
+            </summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexDiffKind.Unchanged">
+            <summary>No difference</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexDiffKind.Added">
+            <summary>Only in the second version</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexDiffKind.Removed">
+            <summary>Only in the first version</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.LexDiffKind.Changed">
+            <summary>In both versions with different content</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexEntryDiff">
+            <summary>
+            Difference of one entry between two lex package versions
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexEntryDiff.Key">
+            <summary>Entry key</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexEntryDiff.Kind">
+            <summary>Added, removed or changed</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexEntryDiff.Fields">
+            <summary>
+            The compared fields that differ, in a fixed order (<c>content</c>, <c>contentFile</c>, <c>contentMap</c>,
+            <c>unit</c>, <c>sourceUrls</c>, <c>sourceLocation</c>, <c>sourceQuote</c>, <c>referenceYear</c>,
+            <c>legalReference</c>, <c>documentRef</c>, <c>verification</c>, <c>open</c>); <c>contentFile</c> and
+            <c>contentMap</c> name a changed file hash. Empty for an added or removed entry.
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexEntryDiff.ContentA">
+            <summary>Inline content in the first version, null when the entry is added or has no inline content</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexEntryDiff.ContentB">
+            <summary>Inline content in the second version, null when the entry is removed or has no inline content</summary>
+        </member>
         <member name="T:PayrollEngine.Lex.Packaging.LexEvidenceLevel">
             <summary>
             Evidence level of a lex package (JSON <c>snapshot</c> or <c>evidence</c>)
@@ -3416,6 +3476,20 @@
         </member>
         <member name="F:PayrollEngine.Lex.Packaging.LexFileKind.Evidence">
             <summary>Any other file of the snapshot (evidence documents)</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexIndexDiff">
+            <summary>
+            Difference of the lookup index of a satellite between two lex package versions
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexDiff.Lookup">
+            <summary>Lookup name</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexDiff.Key">
+            <summary>Value key; null when the lookup itself is added or removed</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexIndexDiff.Kind">
+            <summary>Added or removed</summary>
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.LexIndexLookup">
             <summary>
@@ -3690,6 +3764,52 @@
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.LexPackageDeclaration.RelativePath(System.Text.Json.JsonElement,System.String,System.Collections.Generic.List{System.String})">
             <summary>Optional relative path property, normalized to forward slashes</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageDiff">
+            <summary>
+            Difference between two lex package versions: satellites that are added, removed, changed or unchanged,
+            and for each satellite the entries, sources and lookup index entries that differ. The comparison reads the
+            snapshots and indexes only (no evidence documents), so the evidence level of a package does not matter.
+            The result is deterministic: every list is sorted (ordinal).
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDiff.PackageId">
+            <summary>Package identifier; <c>A -&gt; B</c> when the two packages have different identifiers</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDiff.VersionA">
+            <summary>Version of the first package</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDiff.VersionB">
+            <summary>Version of the second package</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexPackageDiff.Satellites">
+            <summary>The satellites of both versions sorted by name (ordinal), unchanged satellites included</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageDiff.Compare(PayrollEngine.Lex.Packaging.LexPackageArchive,PayrollEngine.Lex.Packaging.LexPackageArchive,System.String)">
+            <summary>
+            Compare two package files
+            </summary>
+            <param name="a">First (older) package</param>
+            <param name="b">Second (newer) package</param>
+            <param name="satellite">Compare this satellite only (ignoring case), null for all satellites</param>
+            <exception cref="T:System.ArgumentException">The satellite is in neither package</exception>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">A snapshot/index differs from the manifest or is invalid</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageDiff.Compare(PayrollEngine.Lex.Packaging.InstalledLexPackage,PayrollEngine.Lex.Packaging.InstalledLexPackage,System.String)">
+            <summary>
+            Compare two installed versions
+            </summary>
+            <param name="a">First (older) version</param>
+            <param name="b">Second (newer) version</param>
+            <param name="satellite">Compare this satellite only (ignoring case), null for all satellites</param>
+            <exception cref="T:System.ArgumentException">The satellite is in neither version</exception>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">A version is not in state <c>Ok</c>, or a snapshot or index differs from the manifest</exception>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexPackageDiff.Side">
+            <summary>One side of the comparison: manifest and readers of snapshot and index by satellite name</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageDiff.Side.#ctor(PayrollEngine.Lex.Packaging.LexPackageManifest,System.Func{System.String,PayrollEngine.Lex.Snapshot},System.Func{System.String,PayrollEngine.Lex.Packaging.LexRegulationIndex})">
+            <summary>One side of the comparison: manifest and readers of snapshot and index by satellite name</summary>
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.LexPackageFile">
             <summary>
@@ -4090,6 +4210,44 @@
             Parse an index
             </summary>
             <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The index is invalid</exception>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexSatelliteDiff">
+            <summary>
+            Difference of one data satellite between two lex package versions. The lists hold only differences, sorted
+            by key, URL or lookup and key (ordinal). For an added or removed satellite they list everything the satellite holds.
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSatelliteDiff.Name">
+            <summary>Satellite name</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSatelliteDiff.Kind">
+            <summary>Unchanged, added, removed, or changed (other source hash, entries, sources or index)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSatelliteDiff.SourceHashA">
+            <summary>Source hash in the first version, null when the satellite is added</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSatelliteDiff.SourceHashB">
+            <summary>Source hash in the second version, null when the satellite is removed</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSatelliteDiff.Entries">
+            <summary>Added, removed and changed entries</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSatelliteDiff.Sources">
+            <summary>Added, removed and changed sources</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSatelliteDiff.Index">
+            <summary>Added and removed lookups and value keys of the lookup index</summary>
+        </member>
+        <member name="T:PayrollEngine.Lex.Packaging.LexSourceDiff">
+            <summary>
+            Difference of one declared source between two lex package versions
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSourceDiff.Url">
+            <summary>Source URL</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.LexSourceDiff.Kind">
+            <summary>Added, removed or changed (description, legal basis, review rule or official flag)</summary>
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.PackageArchiveReader">
             <summary>

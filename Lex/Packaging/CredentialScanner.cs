@@ -18,8 +18,10 @@ internal static partial class CredentialScanner
     private static readonly HashSet<string> SecretParameters = new(StringComparer.OrdinalIgnoreCase)
     {
         "token", "access_token", "id_token", "refresh_token", "auth", "authorization", "code", "key", "apikey",
+        // ReSharper disable StringLiteralTypo
         "api_key", "api-key", "secret", "client_secret", "password", "passwd", "pwd", "pass", "session", "sessionid",
         "sid", "jsessionid", "phpsessid", "sig", "signature", "x-amz-signature", "x-amz-credential",
+        // ReSharper restore StringLiteralTypo
         "x-amz-security-token", "ticket"
     };
 
@@ -48,12 +50,16 @@ internal static partial class CredentialScanner
     [GeneratedRegex(@"\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", RegexOptions.CultureInvariant)]
     private static partial Regex GitHubPattern();
 
+    // ReSharper disable once StringLiteralTypo
     [GeneratedRegex(@"\bglpat-[A-Za-z0-9_-]{20,}", RegexOptions.CultureInvariant)]
     private static partial Regex GitLabPattern();
 
+    // ReSharper disable StringLiteralTypo
     [GeneratedRegex(@"\bxox[abprs]-[A-Za-z0-9-]{10,}", RegexOptions.CultureInvariant)]
+    // ReSharper restore StringLiteralTypo
     private static partial Regex SlackPattern();
 
+    // ReSharper disable once StringLiteralTypo
     [GeneratedRegex(@"\bAKIA[0-9A-Z]{16}\b", RegexOptions.CultureInvariant)]
     private static partial Regex AwsKeyPattern();
 

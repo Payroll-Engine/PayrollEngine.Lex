@@ -80,6 +80,7 @@ public class PackageRulesTests
     [InlineData("https://user:pass@example.org/doc")]
     [InlineData("https://example.org/doc?token=abc")]
     [InlineData("https://example.org/doc?api_key=abc")]
+    // ReSharper disable StringLiteralTypo
     [InlineData("Authorization: Bearer abcdefghijklmnopqrstuvwxyz")]
     [InlineData("password=Hunter2Secret")]
     [InlineData("-----BEGIN RSA PRIVATE KEY-----")]
@@ -97,6 +98,7 @@ public class PackageRulesTests
             Assert.DoesNotContain("pass@", finding);
         }
     }
+    // ReSharper restore StringLiteralTypo
 
     [Theory]
     [InlineData("https://example.org/doc?year=2026&page=3")]
