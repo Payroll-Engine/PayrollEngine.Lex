@@ -17,7 +17,7 @@ public sealed class Manifest
     public string Schema { get; init; }
 
     /// <summary>
-    /// Country/jurisdiction code (e.g. DE, CH, SG)
+    /// Country/jurisdiction code (e.g. XX, YY)
     /// </summary>
     public string Authority { get; init; }
 

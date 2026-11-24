@@ -52,15 +52,18 @@ internal static class LexDiffComparer
         {
             a.TryGetValue(key, out var entryA);
             b.TryGetValue(key, out var entryB);
-            if (entryA != null && entryB == null)
+            if (entryA == null)
+            {
+                if (entryB != null)
+                {
+                    result.Add(new LexEntryDiff { Key = key, Kind = LexDiffKind.Added, ContentB = entryB.Content });
+                }
+            }
+            else if (entryB == null)
             {
                 result.Add(new LexEntryDiff { Key = key, Kind = LexDiffKind.Removed, ContentA = entryA.Content });
             }
-            else if (entryA == null && entryB != null)
-            {
-                result.Add(new LexEntryDiff { Key = key, Kind = LexDiffKind.Added, ContentB = entryB.Content });
-            }
-            else if (entryA != null)
+            else
             {
                 var fields = ChangedFields(entryA, hashesA, entryB, hashesB);
                 if (fields.Count > 0)
@@ -159,17 +162,19 @@ internal static class LexDiffComparer
         {
             a.TryGetValue(url, out var sourceA);
             b.TryGetValue(url, out var sourceB);
-            if (sourceA != null && sourceB == null)
+            if (sourceA == null)
+            {
+                if (sourceB != null)
+                {
+                    result.Add(new LexSourceDiff { Url = url, Kind = LexDiffKind.Added });
+                }
+            }
+            else if (sourceB == null)
             {
                 result.Add(new LexSourceDiff { Url = url, Kind = LexDiffKind.Removed });
             }
-            else if (sourceA == null && sourceB != null)
-            {
-                result.Add(new LexSourceDiff { Url = url, Kind = LexDiffKind.Added });
-            }
-            else if (sourceA != null && sourceB != null &&
-                     (!Same(sourceA.Description, sourceB.Description) || !Same(sourceA.LegalBasis, sourceB.LegalBasis) ||
-                      sourceA.IsFourEyes != sourceB.IsFourEyes || sourceA.IsOfficial != sourceB.IsOfficial))
+            else if (!Same(sourceA.Description, sourceB.Description) || !Same(sourceA.LegalBasis, sourceB.LegalBasis) ||
+                     sourceA.IsFourEyes != sourceB.IsFourEyes || sourceA.IsOfficial != sourceB.IsOfficial)
             {
                 result.Add(new LexSourceDiff { Url = url, Kind = LexDiffKind.Changed });
             }

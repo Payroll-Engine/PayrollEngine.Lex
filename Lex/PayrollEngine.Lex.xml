@@ -2311,7 +2311,7 @@
         </member>
         <member name="P:PayrollEngine.Lex.Manifest.Authority">
             <summary>
-            Country/jurisdiction code (e.g. DE, CH, SG)
+            Country/jurisdiction code (e.g. XX, YY)
             </summary>
         </member>
         <member name="P:PayrollEngine.Lex.Manifest.Regulation">
@@ -7538,7 +7538,7 @@
             <summary>
             Relevant period of an entry: the reference year of the entry, otherwise the year of validFrom. A validFrom
             on the 1st of January gives a calendar year; another day starts a tax year with the year of validFrom as start
-            year (IN 2026-04-01: 2026-27, AU 2025-07-01: 2025-26, UK 2026-04-06: 2026-27); the reference year is then the
+            year (XX 2026-04-01: 2026-27, YY 2025-07-01: 2025-26); the reference year is then the
             start year of the period. Null without year.
             </summary>
             <param name="referenceYear">Reference year of the entry</param>
