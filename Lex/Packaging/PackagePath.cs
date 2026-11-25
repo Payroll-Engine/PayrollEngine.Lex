@@ -1,14 +1,17 @@
 using System;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 
 namespace PayrollEngine.Lex.Packaging;
 
 /// <summary>
 /// Rule for paths inside packages and package manifests: relative to the package root, separator <c>/</c> only,
-/// no <c>\</c>, no leading <c>/</c>, no drive, no <c>.</c> or <c>..</c> segment, no empty segment, no control
-/// characters, none of <c>: * ? " &lt; &gt; |</c>, no segment of dots or spaces only, no segment ending with a dot
-/// or a space, no Windows device name (also with extension). The rule applies on all platforms, so a package
-/// installs alike everywhere.
+/// no <c>\</c>, no leading <c>/</c>, no drive, no <c>.</c> or <c>..</c> segment, no empty segment, no control or
+/// format characters (Unicode categories <c>Cc</c> and <c>Cf</c>, e.g. direction marks and zero-width characters),
+/// none of <c>: * ? " &lt; &gt; |</c>, no segment of dots or spaces only, no segment ending with a dot or a space,
+/// no Windows device name (also with extension). The rule applies on all platforms, so a package installs alike
+/// everywhere.
 /// </summary>
 public static class PackagePath
 {
@@ -51,9 +54,9 @@ public static class PackagePath
         {
             return "drive in path";
         }
-        if (relativePath.Any(char.IsControl))
+        if (HasControlOrFormat(relativePath))
         {
-            return "control character in path";
+            return "control or format character in path";
         }
         if (relativePath.Length > maxPathLength)
         {
@@ -87,9 +90,9 @@ public static class PackagePath
         {
             return "separator in name";
         }
-        if (segment.Any(char.IsControl))
+        if (HasControlOrFormat(segment))
         {
-            return "control character in path";
+            return "control or format character in path";
         }
         if (segment.IndexOfAny(InvalidCharacters) >= 0)
         {
@@ -114,4 +117,8 @@ public static class PackagePath
         }
         return null;
     }
+
+    /// <summary>A control or format character, also outside the basic multilingual plane</summary>
+    private static bool HasControlOrFormat(string text) =>
+        text.EnumerateRunes().Any(x => Rune.GetUnicodeCategory(x) is UnicodeCategory.Control or UnicodeCategory.Format);
 }

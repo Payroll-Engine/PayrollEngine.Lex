@@ -328,6 +328,205 @@ public class LexPackageStoreTests
         Assert.Null(PackageStore.ProblemOfRoot(root, rejectNetworkDrive: false));
     }
 
+    [Theory]
+    [InlineData(ServerPackageTests.Damage.Changed, PackageFixture.ContentFileName)]
+    [InlineData(ServerPackageTests.Damage.Missing, PackageFixture.ContentFileName)]
+    [InlineData(ServerPackageTests.Damage.Extra, "extra.txt")]
+    public async Task Install_DamagedInstallation_IsRepaired(ServerPackageTests.Damage damage, string file)
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        await Apply(directory, damage);
+
+        var result = await store.InstallAsync(package, null, "file");
+
+        Assert.Equal(PackageInstallOutcome.Repaired, result.Outcome);
+        Assert.Equal(directory, result.Directory);
+        Assert.Contains(file, result.Warnings[0]);
+        var installed = Assert.Single(store.List());
+        Assert.Equal(InstalledPackageState.Ok, installed.State);
+        Assert.Empty(store.Verify(installed, includeEvidence: true));
+        Assert.False(Directory.EnumerateFileSystemEntries(Path.Combine(f.StoreRoot, ".trash")).Any());
+        Assert.Equal(PackageInstallOutcome.AlreadyInstalled, (await store.InstallAsync(package, null, "file")).Outcome);
+    }
+
+    [Fact]
+    public async Task Install_ChangedEvidenceDocument_IsRepaired()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded(evidence: LexEvidenceLevel.Evidence)).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        await File.WriteAllBytesAsync(Path.Combine(FilesDirectory(directory), PackageFixture.EvidenceFileName), [4, 3, 2, 1]);
+
+        var result = await store.InstallAsync(package, null, "file");
+
+        Assert.Equal(PackageInstallOutcome.Repaired, result.Outcome);
+        Assert.Contains(PackageFixture.EvidenceFileName, result.Warnings[0]);
+        Assert.Empty(store.Verify(Assert.Single(store.List()), includeEvidence: true));
+    }
+
+    [Fact]
+    public async Task Install_Unchanged_WritesNothing()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        var record = Path.Combine(directory, "installed.json");
+        var bytes = await File.ReadAllBytesAsync(record);
+        var written = File.GetLastWriteTimeUtc(record);
+
+        var result = await store.InstallAsync(package, null, "download");
+
+        Assert.Equal(PackageInstallOutcome.AlreadyInstalled, result.Outcome);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(record));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(record));
+    }
+
+    [Fact]
+    public async Task Install_DryRunDamaged_ExpectsRepaired()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        await Apply(directory, ServerPackageTests.Damage.Changed);
+        var record = await File.ReadAllBytesAsync(Path.Combine(directory, "installed.json"));
+
+        var result = await store.InstallAsync(package, null, "file", dryRun: true);
+
+        Assert.Equal(PackageInstallOutcome.DryRun, result.Outcome);
+        Assert.Equal(PackageInstallOutcome.Repaired, result.ExpectedOutcome);
+        Assert.Equal(directory, result.Directory);
+        Assert.Contains(PackageFixture.ContentFileName, Assert.Single(result.Warnings));
+        Assert.Equal(record, await File.ReadAllBytesAsync(Path.Combine(directory, "installed.json")));
+        Assert.NotEmpty(store.Verify(Assert.Single(store.List()), includeEvidence: false));
+    }
+
+    [WindowsFact]
+    public async Task Install_RepairWithOpenFile_KeepsPreviousState()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        var record = await File.ReadAllBytesAsync(Path.Combine(directory, "installed.json"));
+        await Apply(directory, ServerPackageTests.Damage.Changed);
+        var content = Path.Combine(FilesDirectory(directory), PackageFixture.ContentFileName);
+
+        await using (new FileStream(content, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var exception = await Assert.ThrowsAsync<PackageStoreException>(() => store.InstallAsync(package, null, "file"));
+            Assert.Contains("in use", exception.Message);
+        }
+
+        Assert.Equal(ChangedContent, await File.ReadAllTextAsync(content));
+        Assert.Equal(record, await File.ReadAllBytesAsync(Path.Combine(directory, "installed.json")));
+        Assert.NotEmpty(store.Verify(Assert.Single(store.List()), includeEvidence: false));
+        Assert.Equal(PackageInstallOutcome.Repaired, (await store.InstallAsync(package, null, "file")).Outcome);
+    }
+
+    [Fact]
+    public async Task Install_FailedCommitOfRepair_RestoresPreviousVersion()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        await Apply(directory, ServerPackageTests.Damage.Changed);
+        // the staging folder vanishes, so the second rename fails after the first
+        store.BeforeCommit = staging => Directory.Delete(staging, recursive: true);
+
+        await Assert.ThrowsAsync<PackageStoreException>(() => store.InstallAsync(package, null, "file"));
+
+        Assert.Equal(ChangedContent, await File.ReadAllTextAsync(Path.Combine(FilesDirectory(directory), PackageFixture.ContentFileName)));
+        Assert.Equal(InstalledPackageState.Ok, Assert.Single(store.List()).State);
+        store.BeforeCommit = null;
+        Assert.Equal(PackageInstallOutcome.Repaired, (await store.InstallAsync(package, null, "file")).Outcome);
+    }
+
+    [Fact]
+    public async Task Install_AbortBetweenRenames_InstallsAgain()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        // state after the old version was moved to the trash and the process ended
+        Directory.CreateDirectory(Path.Combine(f.StoreRoot, ".trash"));
+        Directory.Move(directory, Path.Combine(f.StoreRoot, ".trash", "aborted"));
+        Directory.CreateDirectory(Path.Combine(f.StoreRoot, ".staging", "aborted"));
+
+        Assert.Empty(store.List());
+        var result = await store.InstallAsync(package, null, "file");
+
+        Assert.Equal(PackageInstallOutcome.Installed, result.Outcome);
+        Assert.Empty(store.Verify(Assert.Single(store.List()), includeEvidence: true));
+        Assert.False(Directory.EnumerateFileSystemEntries(Path.Combine(f.StoreRoot, ".trash")).Any());
+        Assert.False(Directory.EnumerateFileSystemEntries(Path.Combine(f.StoreRoot, ".staging")).Any());
+    }
+
+    [Fact]
+    public async Task Install_UnreadableRecord_IsRejected()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var store = f.Store();
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        await File.WriteAllTextAsync(Path.Combine(directory, "installed.json"), "{ broken");
+
+        var exception = await Assert.ThrowsAsync<PackageFormatException>(() => store.InstallAsync(package, null, "file"));
+
+        Assert.Contains("uninstall it first", exception.Message);
+        Assert.Equal("{ broken", await File.ReadAllTextAsync(Path.Combine(directory, "installed.json")));
+    }
+
+    [Fact]
+    public async Task Uninstall_StoreLocked_IsRejected()
+    {
+        using var f = await PackageFixture.Create();
+        var package = (await f.PackSucceeded()).PackagePath;
+        var packageStore = PackageStore.Open(f.StoreRoot);
+        packageStore.LockTimeout = TimeSpan.FromMilliseconds(300);
+        var store = new LexPackageStore(packageStore);
+        await store.InstallAsync(package, null, "file");
+
+        using (packageStore.AcquireLock(CancellationToken.None))
+        {
+            Assert.Throws<PackageStoreException>(() => store.Uninstall(PackageFixture.PackageId));
+        }
+
+        Assert.Equal(InstalledPackageState.Ok, Assert.Single(store.List()).State);
+        Assert.Equal(["2026.1"], store.Uninstall(PackageFixture.PackageId));
+    }
+
+    private const string ChangedContent = "{ \"A\": 7.6, \"B\": 8.5 }";
+
+    private static string FilesDirectory(string directory) =>
+        Path.Combine(directory, "satellites", "Data.Tax.2026", "files");
+
+    private static async Task Apply(string directory, ServerPackageTests.Damage damage)
+    {
+        var content = Path.Combine(FilesDirectory(directory), PackageFixture.ContentFileName);
+        switch (damage)
+        {
+            case ServerPackageTests.Damage.Changed:
+                // same size, other content
+                await File.WriteAllTextAsync(content, ChangedContent);
+                break;
+            case ServerPackageTests.Damage.Missing:
+                File.Delete(content);
+                break;
+            case ServerPackageTests.Damage.Extra:
+                await File.WriteAllTextAsync(Path.Combine(FilesDirectory(directory), "extra.txt"), "x");
+                break;
+        }
+    }
+
     [SymbolicLinkFact]
     public async Task List_LinkedVersionFolder_IsDamaged()
     {

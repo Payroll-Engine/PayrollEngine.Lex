@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using PayrollEngine.Lex.Packaging;
 using Xunit;
@@ -78,10 +79,18 @@ public class ServerPackageTests
         var package = Pack(f.Root, build, Manifest(build));
         var store = Store(f);
 
-        Assert.Equal(PackageInstallOutcome.DryRun, await store.InstallAsync(package, null, "file", dryRun: true));
+        var dryRun = await store.InstallAsync(package, null, "file", dryRun: true);
+        Assert.Equal(PackageInstallOutcome.DryRun, dryRun.Outcome);
+        Assert.Equal(PackageInstallOutcome.Installed, dryRun.ExpectedOutcome);
+        Assert.Equal(Path.Combine(f.StoreRoot, "mcp", PackageId, "1.3.1"), dryRun.Directory);
+        Assert.Equal(PackageId, dryRun.Manifest.PackageId);
+        Assert.Empty(dryRun.Warnings);
         Assert.Empty(store.List());
-        Assert.Equal(PackageInstallOutcome.Installed, await store.InstallAsync(package, "Test 1.0", "file"));
-        Assert.Equal(PackageInstallOutcome.AlreadyInstalled, await store.InstallAsync(package, "Test 1.0", "file"));
+        var result = await store.InstallAsync(package, "Test 1.0", "file");
+        Assert.Equal(PackageInstallOutcome.Installed, result.Outcome);
+        Assert.Null(result.ExpectedOutcome);
+        Assert.Equal(Path.Combine(f.StoreRoot, "mcp", PackageId, "1.3.1"), result.Directory);
+        Assert.Equal(PackageInstallOutcome.AlreadyInstalled, (await store.InstallAsync(package, "Test 1.0", "file")).Outcome);
 
         var installed = store.Resolve();
         Assert.Equal(InstalledPackageState.Ok, installed.State);
@@ -203,5 +212,154 @@ public class ServerPackageTests
     public void Store_NetworkPath_IsRejected()
     {
         Assert.NotNull(PackageStore.ProblemOfRoot(@"\\server\share\store", rejectNetworkDrive: true));
+    }
+
+    [Fact]
+    public void ContentHash_CoversPlatformEntryPointAndProfiles()
+    {
+        using var f = new PackageFixture();
+        var build = Build(f.Root);
+        var created = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        ServerPackageManifest Create(string platform = Platform, string entryPoint = "server/Example.Mcp.Server",
+            string profileName = "read-only", string description = "Read access") =>
+            ServerPackageManifest.Create(build, PackageId, "1.3.1", platform, "1.3", entryPoint,
+                [new ServerPackageProfile { Name = profileName, File = "config/read-only.json", Description = description }], created);
+
+        var manifest = Create();
+
+        var text = "platform:linux-x64\nentryPoint:server/Example.Mcp.Server\nprofile:read-only:config/read-only.json\n" +
+                   string.Concat(manifest.Files.Select(x => $"file:{x.Path}:{x.Sha256}\n"));
+        Assert.Equal("sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text))), manifest.ContentHash);
+        Assert.NotEqual(manifest.ContentHash, Create(entryPoint: "context/about.md").ContentHash);
+        Assert.NotEqual(manifest.ContentHash, Create(platform: "win-x64").ContentHash);
+        Assert.NotEqual(manifest.ContentHash, Create(profileName: "reader").ContentHash);
+        Assert.Equal(manifest.ContentHash, Create(description: "Other description").ContentHash);
+    }
+
+    [Fact]
+    public void ContentHash_ChangedEntryPoint_DiffersFromManifest()
+    {
+        using var f = new PackageFixture();
+        var manifest = Manifest(Build(f.Root));
+        var json = Encoding.UTF8.GetString(manifest.ToBytes())
+            .Replace("\"entryPoint\": \"server/Example.Mcp.Server\"", "\"entryPoint\": \"context/about.md\"");
+
+        var changed = ServerPackageManifest.Parse(Encoding.UTF8.GetBytes(json));
+
+        Assert.Equal(manifest.ContentHash, changed.ContentHash);
+        Assert.NotEqual(changed.ContentHash, changed.ComputeContentHash());
+    }
+
+    [Theory]
+    [InlineData(Damage.Changed, "server/Example.Mcp.Server")]
+    [InlineData(Damage.Missing, "server/Example.Mcp.Server")]
+    [InlineData(Damage.Extra, "server/extra.dll")]
+    public async Task Install_DamagedInstallation_IsRepaired(Damage damage, string file)
+    {
+        using var f = new PackageFixture();
+        var build = Build(f.Root);
+        var package = Pack(f.Root, build, Manifest(build));
+        var store = Store(f);
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        await Apply(directory, damage);
+
+        var result = await store.InstallAsync(package, null, "file");
+
+        Assert.Equal(PackageInstallOutcome.Repaired, result.Outcome);
+        Assert.Equal(directory, result.Directory);
+        Assert.Contains(file, result.Warnings[0]);
+        var installed = Assert.Single(store.List());
+        Assert.Equal(InstalledPackageState.Ok, installed.State);
+        Assert.Empty(store.Verify(installed));
+        Assert.Empty(installed.Manifest.VerifyInstallation(installed.Directory));
+        Assert.False(Directory.EnumerateFileSystemEntries(Path.Combine(f.StoreRoot, ".trash")).Any());
+        Assert.Equal(PackageInstallOutcome.AlreadyInstalled, (await store.InstallAsync(package, null, "file")).Outcome);
+    }
+
+    [Fact]
+    public async Task Install_Unchanged_WritesNothing()
+    {
+        using var f = new PackageFixture();
+        var build = Build(f.Root);
+        var package = Pack(f.Root, build, Manifest(build));
+        var store = Store(f);
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        var record = Path.Combine(directory, "installed.json");
+        var bytes = await File.ReadAllBytesAsync(record);
+        var written = File.GetLastWriteTimeUtc(record);
+
+        var result = await store.InstallAsync(package, null, "download");
+
+        Assert.Equal(PackageInstallOutcome.AlreadyInstalled, result.Outcome);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(record));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(record));
+    }
+
+    [Fact]
+    public async Task Install_DryRunDamaged_ExpectsRepaired()
+    {
+        using var f = new PackageFixture();
+        var build = Build(f.Root);
+        var package = Pack(f.Root, build, Manifest(build));
+        var store = Store(f);
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        await Apply(directory, Damage.Changed);
+
+        var result = await store.InstallAsync(package, null, "file", dryRun: true);
+
+        Assert.Equal(PackageInstallOutcome.DryRun, result.Outcome);
+        Assert.Equal(PackageInstallOutcome.Repaired, result.ExpectedOutcome);
+        Assert.Equal(directory, result.Directory);
+        Assert.Contains("server/Example.Mcp.Server", Assert.Single(result.Warnings));
+        Assert.Equal("changed", await File.ReadAllTextAsync(Path.Combine(directory, "server", "Example.Mcp.Server")));
+    }
+
+    [WindowsFact]
+    public async Task Install_RepairWithOpenFile_KeepsPreviousState()
+    {
+        using var f = new PackageFixture();
+        var build = Build(f.Root);
+        var package = Pack(f.Root, build, Manifest(build));
+        var store = Store(f);
+        var directory = (await store.InstallAsync(package, null, "file")).Directory;
+        var record = await File.ReadAllBytesAsync(Path.Combine(directory, "installed.json"));
+        await Apply(directory, Damage.Changed);
+
+        await using (new FileStream(Path.Combine(directory, "server", "Example.Mcp.Server"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var exception = await Assert.ThrowsAsync<PackageStoreException>(() => store.InstallAsync(package, null, "file"));
+            Assert.Contains("in use", exception.Message);
+        }
+
+        Assert.Equal("changed", await File.ReadAllTextAsync(Path.Combine(directory, "server", "Example.Mcp.Server")));
+        Assert.Equal(record, await File.ReadAllBytesAsync(Path.Combine(directory, "installed.json")));
+        Assert.Single(store.Verify(Assert.Single(store.List())));
+        Assert.Equal(PackageInstallOutcome.Repaired, (await store.InstallAsync(package, null, "file")).Outcome);
+    }
+
+    public enum Damage
+    {
+        Changed,
+        Missing,
+        Extra
+    }
+
+    private static async Task Apply(string directory, Damage damage)
+    {
+        var program = Path.Combine(directory, "server", "Example.Mcp.Server");
+        switch (damage)
+        {
+            case Damage.Changed:
+                // same size, other content
+                await File.WriteAllTextAsync(program, "changed");
+                break;
+            case Damage.Missing:
+                File.Delete(program);
+                break;
+            case Damage.Extra:
+                await File.WriteAllTextAsync(Path.Combine(directory, "server", "extra.dll"), "extra");
+                break;
+        }
     }
 }

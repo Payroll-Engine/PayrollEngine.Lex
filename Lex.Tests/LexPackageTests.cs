@@ -417,6 +417,69 @@ public class LexPackageTests
     }
 
     [Fact]
+    public async Task Manifest_SameAuthorityRegulationValidFrom_IsRejected()
+    {
+        using var f = new PackageFixture();
+        // ReSharper disable once RedundantArgumentDefaultValue
+        await f.AddSatellite("Data.Tax.2026");
+        await f.AddSatellite("Data.Tax.2025", "2025-01-01");
+        f.WriteDeclaration(satellites: ["Data.Tax.2026", "Data.Tax.2025"]);
+        var manifest = (await f.PackSucceeded()).Manifest;
+        var json = Encoding.UTF8.GetString(manifest.ToBytes())
+            .Replace("\"validFrom\": \"2025-01-01\"", "\"validFrom\": \"2026-01-01\"");
+
+        var exception = Assert.Throws<PackageFormatException>(() => LexPackageManifest.Parse(Encoding.UTF8.GetBytes(json)));
+
+        Assert.Contains("Data.Tax.2026, Data.Tax.2025 have the same authority, regulation and validFrom", exception.Message);
+        Assert.NotNull(LexPackageManifest.Parse(manifest.ToBytes()));
+    }
+
+    [SymbolicLinkFact]
+    public async Task Pack_LinkedContentFile_IsRejected()
+    {
+        using var f = await PackageFixture.Create();
+        var content = Path.Combine(f.LexDirectory(), PackageFixture.ContentFileName);
+        var target = Path.Combine(f.Root, "outside.json");
+        File.Move(content, target);
+        File.CreateSymbolicLink(content, target);
+
+        var result = await f.Pack();
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Findings, x => x.Rule == LexPackRule.Path && x.Subject == PackageFixture.ContentFileName);
+        Assert.False(File.Exists(result.PackagePath));
+    }
+
+    [SymbolicLinkFact]
+    public async Task Pack_LinkedLexFolder_IsRejected()
+    {
+        using var f = await PackageFixture.Create();
+        var target = Path.Combine(f.Root, "outside-lex");
+        Directory.Move(f.LexDirectory(), target);
+        Directory.CreateSymbolicLink(f.LexDirectory(), target);
+
+        var result = await f.Pack();
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Findings, x => x.Rule == LexPackRule.Path && x.Subject == ".lex");
+    }
+
+    [SymbolicLinkFact]
+    public async Task Pack_LinkedLicenseFile_IsRejected()
+    {
+        using var f = await PackageFixture.Create();
+        var license = Path.Combine(f.BaseDirectory, "LICENSE.txt");
+        var target = Path.Combine(f.Root, "LICENSE-outside.txt");
+        File.Move(license, target);
+        File.CreateSymbolicLink(license, target);
+
+        var result = await f.Pack();
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Findings, x => x.Rule == LexPackRule.Path && x.Subject == "LICENSE.txt");
+    }
+
+    [Fact]
     public void DeclarationSchema_IsEmbedded()
     {
         Assert.Contains("https://payrollengine.org/schemas/lex-package/v1.json", LexPackageDeclaration.SchemaJson);

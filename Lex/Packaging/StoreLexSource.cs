@@ -10,7 +10,8 @@ namespace PayrollEngine.Lex.Packaging;
 /// Reads the snapshots of the lex packages installed in a package store, with the answer model of
 /// <see cref="ILexSource"/> (<see cref="SnapshotLexInfo"/>). All versions are loaded once when the source is
 /// created; versions without installation record are skipped, damaged or unreadable versions are listed with
-/// their error. The manifest identifier is <c>&lt;packageId&gt;@&lt;version&gt;/&lt;authority&gt;/&lt;regulation&gt;/&lt;validFrom&gt;</c>.
+/// their error. A version whose manifest identifier is already loaded from another version folder (e.g. folders
+/// <c>2026.1</c> and <c>2026.1.0</c>) is not loaded and listed as damaged. The manifest identifier is <c>&lt;packageId&gt;@&lt;version&gt;/&lt;authority&gt;/&lt;regulation&gt;/&lt;validFrom&gt;</c>.
 /// </summary>
 public sealed class StoreLexSource : ILexSource
 {
@@ -121,8 +122,14 @@ public sealed class StoreLexSource : ILexSource
                 return Damaged(package, exception.Message);
             }
         }
-        foreach (var item in items.Where(x => loaded.TryAdd(x.Info.Id, x)))
+        var duplicate = items.FirstOrDefault(x => loaded.ContainsKey(x.Info.Id));
+        if (duplicate != null)
         {
+            return Damaged(package, $"Manifest {duplicate.Info.Id} is already loaded from another version folder.");
+        }
+        foreach (var item in items)
+        {
+            loaded.Add(item.Info.Id, item);
             manifests.Add(item.Info);
         }
         return package;

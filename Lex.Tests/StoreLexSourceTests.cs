@@ -97,6 +97,37 @@ public class StoreLexSourceTests
     }
 
     [Fact]
+    public async Task SameManifestIdTwice_SecondIsNotLoaded()
+    {
+        var (f, store, result) = await Install();
+        using (f)
+        {
+            var copy = Path.Combine(Path.GetDirectoryName(result.Directory)!, "2026.1.0");
+            Directory.CreateDirectory(copy);
+            foreach (var file in Directory.EnumerateFiles(result.Directory, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(copy, Path.GetRelativePath(result.Directory, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+
+            var source = new StoreLexSource(store);
+
+            Assert.Equal(2, source.Packages.Count);
+            Assert.Equal(InstalledPackageState.Ok, source.Packages[0].State);
+            var second = source.Packages[1];
+            Assert.Equal(InstalledPackageState.Damaged, second.State);
+            Assert.Equal(copy, second.Directory);
+            Assert.Contains($"Manifest {ManifestId} is already loaded", second.Reason);
+            var manifests = await source.ListManifestsAsync();
+            Assert.Equal(2, manifests.Count);
+            Assert.Null(manifests[0].Error);
+            Assert.NotNull(manifests[1].Error);
+            Assert.NotNull(await source.GetManifestAsync(ManifestId));
+        }
+    }
+
+    [Fact]
     public async Task EmptyStore_IsEmpty()
     {
         using var f = new PackageFixture();

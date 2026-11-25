@@ -48,12 +48,20 @@ public sealed partial class ServerPackageManifest
     public string ContentHash { get; init; }
 
     /// <summary>
-    /// Compute the content hash: <c>sha256:</c> and the lower-case hex SHA-256 of the UTF-8 text with one line
+    /// Compute the content hash: <c>sha256:</c> and the lower-case hex SHA-256 of the UTF-8 text with the lines
+    /// <c>platform:&lt;platform&gt;</c>, <c>entryPoint:&lt;entryPoint&gt;</c>, one line
+    /// <c>profile:&lt;name&gt;:&lt;file&gt;</c> per profile sorted by name (ordinal) and one line
     /// <c>file:&lt;path&gt;:&lt;sha256&gt;</c> per file sorted by path (ordinal), each line ending with a line feed
     /// </summary>
     public string ComputeContentHash()
     {
         var text = new StringBuilder();
+        text.Append("platform:").Append(Platform).Append('\n');
+        text.Append("entryPoint:").Append(EntryPoint).Append('\n');
+        foreach (var profile in (Profiles ?? []).OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            text.Append("profile:").Append(profile.Name).Append(':').Append(profile.File).Append('\n');
+        }
         foreach (var file in (Files ?? []).OrderBy(x => x.Path, StringComparer.Ordinal))
         {
             text.Append("file:").Append(file.Path).Append(':').Append(file.Sha256?.ToLowerInvariant()).Append('\n');

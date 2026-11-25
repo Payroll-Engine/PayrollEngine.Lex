@@ -68,6 +68,27 @@ public class PackageRulesTests
         Assert.Equal(valid, PackagePath.Problem(path) == null);
     }
 
+    [Theory]
+    [InlineData("satellites/rates\u202Etxt.json")]
+    [InlineData("satellites/rates\u200B.json")]
+    [InlineData("satellites/\uFEFFrates.json")]
+    [InlineData("satellites/rates\u00AD.json")]
+    [InlineData("satellites/rates\U000E0001.json")]
+    [InlineData("satellites/rates\u0007.json")]
+    public void PackagePath_ControlOrFormatCharacter_IsRejected(string path)
+    {
+        Assert.Equal("control or format character in path", PackagePath.Problem(path));
+    }
+
+    [Theory]
+    [InlineData("satellites/data-\u00FC.json")]
+    [InlineData("satellites/data-\u00E9.json")]
+    [InlineData("satellites/data-\u6570.json")]
+    public void PackagePath_LettersOutsideAscii_AreValid(string path)
+    {
+        Assert.Null(PackagePath.Problem(path));
+    }
+
     [Fact]
     public void PackagePath_Length()
     {

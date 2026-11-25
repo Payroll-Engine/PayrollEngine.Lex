@@ -11,7 +11,7 @@ namespace PayrollEngine.Lex.Packaging;
 /// <summary>
 /// Lex packages in the <c>lex</c> folder of a package store: list, select, verify, install and uninstall versions.
 /// An installation extracts into a staging folder and becomes visible by one rename; the same version with a
-/// different content hash is rejected.
+/// different content hash is rejected; an installed version with the same content hash whose files differ is repaired.
 /// </summary>
 public sealed class LexPackageStore
 {
@@ -61,17 +61,7 @@ public sealed class LexPackageStore
                     bytes => ParseManifest(bytes, limits)))
                 .ToList();
             var defaultIndex = InstalledVersionReader.DefaultIndex(loaded.Select(x => (x.Version, x.State)).ToList());
-            result.AddRange(loaded.Select((x, index) => new InstalledLexPackage
-            {
-                PackageId = x.PackageId,
-                Version = x.Version,
-                Directory = x.Directory,
-                Manifest = x.Manifest,
-                Record = x.Record,
-                State = x.State,
-                Reason = x.Reason,
-                IsDefault = index == defaultIndex
-            }));
+            result.AddRange(loaded.Select((x, index) => Load(x, index == defaultIndex)));
         }
         return result;
     }
@@ -137,8 +127,11 @@ public sealed class LexPackageStore
 
     /// <summary>
     /// Install a package file. Rules: version not installed: <c>Installed</c>; same version, same content hash and
-    /// evidence level: <c>AlreadyInstalled</c>, nothing changes; same content hash, other evidence level:
-    /// <c>Replaced</c>; same version with a different content hash: rejected.
+    /// evidence level: the installed files are verified (<see cref="Verify"/>, evidence documents at evidence level
+    /// <c>evidence</c>), without difference <c>AlreadyInstalled</c> and nothing changes, with a difference
+    /// <c>Repaired</c> (the version is replaced, the first difference is the first warning); same content hash, other
+    /// evidence level: <c>Replaced</c>; same version with a different content hash: rejected; unreadable installation
+    /// record: rejected.
     /// </summary>
     /// <param name="packageFile">Package file (<c>.lexpkg</c>)</param>
     /// <param name="tool">Installing tool for installed.json, e.g. <c>pecmd LexInstall 1.3.1</c>; default the library</param>
@@ -194,14 +187,17 @@ public sealed class LexPackageStore
                 Outcome = PackageInstallOutcome.DryRun,
                 ExpectedOutcome = plan.Outcome,
                 Manifest = manifest,
-                Directory = plan.Directory ?? Path.Combine(KindDirectory, manifest.PackageId, manifest.Version)
+                Directory = plan.Directory ?? Path.Combine(KindDirectory, manifest.PackageId, manifest.Version),
+                Warnings = plan.Difference != null ? [plan.Difference] : []
             };
         }
 
         using (Store.AcquireLock(cancellationToken))
         {
-            var warnings = Store.CleanUp();
+            var cleanUpWarnings = Store.CleanUp();
             var plan = Plan(manifest);
+            var warnings = plan.Difference != null ? [plan.Difference] : new List<string>();
+            warnings.AddRange(cleanUpWarnings);
             if (plan.Outcome == PackageInstallOutcome.AlreadyInstalled)
             {
                 return new LexInstallResult
@@ -243,21 +239,22 @@ public sealed class LexPackageStore
     }
 
     /// <summary>
-    /// Expected outcome against the installed versions; the directory is the existing version folder
+    /// Expected outcome against the installed versions; the directory is the existing version folder, the
+    /// difference the first problem of an installed version with the same content and evidence level
     /// </summary>
-    private (PackageInstallOutcome Outcome, string Directory) Plan(LexPackageManifest manifest)
+    private (PackageInstallOutcome Outcome, string Directory, string Difference) Plan(LexPackageManifest manifest)
     {
         var packageDirectory = PackageInstaller.FindPackageDirectory(KindDirectory, manifest.PackageId);
         var versionDirectory = PackageInstaller.FindVersionDirectory(packageDirectory, manifest.Version);
         if (versionDirectory == null)
         {
-            return (PackageInstallOutcome.Installed, null);
+            return (PackageInstallOutcome.Installed, null, null);
         }
         var recordPath = Path.Combine(versionDirectory, InstalledRecord.FileName);
         if (!File.Exists(recordPath))
         {
             // leftover without installation record: not installed
-            return (PackageInstallOutcome.Installed, versionDirectory);
+            return (PackageInstallOutcome.Installed, versionDirectory, null);
         }
         InstalledRecord record;
         try
@@ -273,10 +270,30 @@ public sealed class LexPackageStore
         {
             throw new PackageFormatException($"Version {manifest.Version} of {manifest.PackageId} is installed with different content.");
         }
-        return string.Equals(record.Evidence, LexNames.ToJson(manifest.Evidence), StringComparison.Ordinal)
-            ? (PackageInstallOutcome.AlreadyInstalled, versionDirectory)
-            : (PackageInstallOutcome.Replaced, versionDirectory);
+        if (!string.Equals(record.Evidence, LexNames.ToJson(manifest.Evidence), StringComparison.Ordinal))
+        {
+            return (PackageInstallOutcome.Replaced, versionDirectory, null);
+        }
+        var installed = Load(InstalledVersionReader.Read(versionDirectory, Path.GetFileName(packageDirectory),
+            LexNames.ManifestFileName, PackageKind.Lex, limits, bytes => ParseManifest(bytes, limits)), isDefault: false);
+        var difference = Verify(installed, includeEvidence: manifest.Evidence == LexEvidenceLevel.Evidence).FirstOrDefault();
+        return difference == null
+            ? (PackageInstallOutcome.AlreadyInstalled, versionDirectory, null)
+            : (PackageInstallOutcome.Repaired, versionDirectory, difference);
     }
+
+    private static InstalledLexPackage Load(InstalledVersionReader.Loaded<LexPackageManifest> loaded, bool isDefault) =>
+        new()
+        {
+            PackageId = loaded.PackageId,
+            Version = loaded.Version,
+            Directory = loaded.Directory,
+            Manifest = loaded.Manifest,
+            Record = loaded.Record,
+            State = loaded.State,
+            Reason = loaded.Reason,
+            IsDefault = isDefault
+        };
 
     /// <summary>
     /// Extraction into the staging folder; valid only while the archive is open

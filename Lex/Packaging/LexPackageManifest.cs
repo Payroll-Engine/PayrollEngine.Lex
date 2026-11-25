@@ -70,7 +70,8 @@ public sealed class LexPackageManifest
     }
 
     /// <summary>
-    /// Parse a manifest. Unknown properties are ignored; a newer format version is rejected.
+    /// Parse a manifest. Unknown properties are ignored; a newer format version is rejected, as are two satellites
+    /// with the same authority, regulation and validFrom (ignoring case).
     /// </summary>
     /// <param name="json">Manifest bytes</param>
     /// <exception cref="PackageFormatException">The manifest is invalid</exception>
@@ -169,6 +170,13 @@ public sealed class LexPackageManifest
                 AddPath(file.Path, $"{path}.files");
             }
             satellites.Add(satellite);
+        }
+        foreach (var group in satellites
+                     .Where(x => x.Authority != null && x.Regulation != null && x.ValidFrom != null)
+                     .GroupBy(x => $"{x.Authority}/{x.Regulation}/{x.ValidFrom}", StringComparer.OrdinalIgnoreCase)
+                     .Where(x => x.Count() > 1))
+        {
+            problems.Add($"satellites: {string.Join(", ", group.Select(x => x.Name))} have the same authority, regulation and validFrom ({group.Key})");
         }
 
         var packageFiles = new List<PackageFileEntry>();

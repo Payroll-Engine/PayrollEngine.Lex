@@ -3534,7 +3534,9 @@
             <summary>For a dry run: the outcome an installation would have</summary>
         </member>
         <member name="P:PayrollEngine.Lex.Packaging.LexInstallResult.Warnings">
-            <summary>Problems while removing leftovers of earlier runs; they do not stop the installation</summary>
+            <summary>Notes that do not stop the installation. For <see cref="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.Repaired"/> (also as
+            expected outcome of a dry run) the first note is the first difference of the installed files; then the problems
+            while removing leftovers of earlier runs</summary>
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.LexNames">
             <summary>
@@ -3685,7 +3687,7 @@
         <member name="T:PayrollEngine.Lex.Packaging.LexPackageBuilder">
             <summary>
             Writes a lex package from a declaration: checks every satellite (snapshot present and current, no open entries,
-            files complete, paths, limits, no credentials), builds the lookup index and the manifest and writes the archive
+            files complete, no links, paths, limits, no credentials), builds the lookup index and the manifest and writes the archive
             deterministically. All findings are collected; a declaration with a finding writes nothing.
             </summary>
         </member>
@@ -3699,6 +3701,9 @@
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.LexPackageBuilder.SatelliteWork">
             <summary>Work state of one satellite</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.LexPackageBuilder.IsLink(System.IO.FileSystemInfo)">
+            <summary>An existing file or folder that is a link, or a dangling link</summary>
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.LexPackageBuilder.Resolve(System.String,System.String)">
             <summary>Resolve a declaration path (forward slashes) against a folder</summary>
@@ -3876,7 +3881,8 @@
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.LexPackageManifest.Parse(System.ReadOnlySpan{System.Byte})">
             <summary>
-            Parse a manifest. Unknown properties are ignored; a newer format version is rejected.
+            Parse a manifest. Unknown properties are ignored; a newer format version is rejected, as are two satellites
+            with the same authority, regulation and validFrom (ignoring case).
             </summary>
             <param name="json">Manifest bytes</param>
             <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The manifest is invalid</exception>
@@ -3976,7 +3982,7 @@
             <summary>
             Lex packages in the <c>lex</c> folder of a package store: list, select, verify, install and uninstall versions.
             An installation extracts into a staging folder and becomes visible by one rename; the same version with a
-            different content hash is rejected.
+            different content hash is rejected; an installed version with the same content hash whose files differ is repaired.
             </summary>
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.#ctor(PayrollEngine.Lex.Packaging.PackageStore)">
@@ -4025,8 +4031,11 @@
         <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.InstallAsync(System.String,System.String,System.String,System.Boolean,System.Threading.CancellationToken)">
             <summary>
             Install a package file. Rules: version not installed: <c>Installed</c>; same version, same content hash and
-            evidence level: <c>AlreadyInstalled</c>, nothing changes; same content hash, other evidence level:
-            <c>Replaced</c>; same version with a different content hash: rejected.
+            evidence level: the installed files are verified (<see cref="M:PayrollEngine.Lex.Packaging.LexPackageStore.Verify(PayrollEngine.Lex.Packaging.InstalledLexPackage,System.Boolean)"/>, evidence documents at evidence level
+            <c>evidence</c>), without difference <c>AlreadyInstalled</c> and nothing changes, with a difference
+            <c>Repaired</c> (the version is replaced, the first difference is the first warning); same content hash, other
+            evidence level: <c>Replaced</c>; same version with a different content hash: rejected; unreadable installation
+            record: rejected.
             </summary>
             <param name="packageFile">Package file (<c>.lexpkg</c>)</param>
             <param name="tool">Installing tool for installed.json, e.g. <c>pecmd LexInstall 1.3.1</c>; default the library</param>
@@ -4047,7 +4056,8 @@
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.Plan(PayrollEngine.Lex.Packaging.LexPackageManifest)">
             <summary>
-            Expected outcome against the installed versions; the directory is the existing version folder
+            Expected outcome against the installed versions; the directory is the existing version folder, the
+            difference the first problem of an installed version with the same content and evidence level
             </summary>
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.LexPackageStore.Extractor(PayrollEngine.Lex.Packaging.LexPackageArchive,System.Threading.CancellationToken)">
@@ -4171,7 +4181,8 @@
             <summary>A satellite is declared twice, or two satellites have the same authority, regulation and validFrom</summary>
         </member>
         <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Path">
-            <summary>A file or satellite name violates the package path rule</summary>
+            <summary>A file or satellite name violates the package path rule, or a source is a link (the .lex folder,
+            lex.json, snapshot.json, a file of the snapshot or the license file)</summary>
         </member>
         <member name="F:PayrollEngine.Lex.Packaging.LexPackRule.Limit">
             <summary>A package limit is exceeded</summary>
@@ -4436,9 +4447,16 @@
             <param name="cancellationToken">Cancellation token</param>
             <returns>The version folder</returns>
         </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.Restore(System.String,System.String,System.String,System.String)">
+            <summary>
+            Move the replaced version back from the trash after a failed commit
+            </summary>
+            <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The version cannot be moved back; it is no longer installed</exception>
+        </member>
         <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.Uninstall(PayrollEngine.Lex.Packaging.PackageStore,PayrollEngine.Lex.Packaging.PackageKind,System.String,System.String)">
             <summary>
-            Remove versions of a package: each version is moved to the trash, then deleted; an empty package folder is removed
+            Remove versions of a package: each version is moved to the trash, then deleted; an empty package folder is
+            removed. The versions are determined while the lock is held.
             </summary>
             <param name="store">Package store</param>
             <param name="kind">Package kind</param>
@@ -4446,6 +4464,11 @@
             <param name="version">Version, null for all versions</param>
             <returns>The removed versions; empty when nothing is installed</returns>
             <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The lock is held or a version is in use</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.FindVersions(PayrollEngine.Lex.Packaging.PackageStore,PayrollEngine.Lex.Packaging.PackageKind,System.String,System.String)">
+            <summary>
+            Package folder and version folders of a package; all versions when <paramref name="version"/> is null
+            </summary>
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.PackageInstaller.CheckFolder(System.String,System.Collections.Generic.IEnumerable{System.String},System.Collections.Generic.ISet{System.String},System.Func{System.String,System.Boolean},System.Collections.Generic.List{System.String})">
             <summary>
@@ -4474,6 +4497,10 @@
         </member>
         <member name="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.DryRun">
             <summary>Dry run: the package was checked, nothing was written</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.Repaired">
+            <summary>The same version with the same content (and evidence level) is installed, but its files differ from
+            the manifest; the version was replaced</summary>
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.PackageJson">
             <summary>
@@ -4611,10 +4638,11 @@
         <member name="T:PayrollEngine.Lex.Packaging.PackagePath">
             <summary>
             Rule for paths inside packages and package manifests: relative to the package root, separator <c>/</c> only,
-            no <c>\</c>, no leading <c>/</c>, no drive, no <c>.</c> or <c>..</c> segment, no empty segment, no control
-            characters, none of <c>: * ? " &lt; &gt; |</c>, no segment of dots or spaces only, no segment ending with a dot
-            or a space, no Windows device name (also with extension). The rule applies on all platforms, so a package
-            installs alike everywhere.
+            no <c>\</c>, no leading <c>/</c>, no drive, no <c>.</c> or <c>..</c> segment, no empty segment, no control or
+            format characters (Unicode categories <c>Cc</c> and <c>Cf</c>, e.g. direction marks and zero-width characters),
+            none of <c>: * ? " &lt; &gt; |</c>, no segment of dots or spaces only, no segment ending with a dot or a space,
+            no Windows device name (also with extension). The rule applies on all platforms, so a package installs alike
+            everywhere.
             </summary>
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.PackagePath.Problem(System.String)">
@@ -4634,6 +4662,9 @@
             <summary>
             Why a single path segment (file or folder name) is not permitted, null for a valid segment
             </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.PackagePath.HasControlOrFormat(System.String)">
+            <summary>A control or format character, also outside the basic multilingual plane</summary>
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.PackageStore">
             <summary>
@@ -4803,6 +4834,28 @@
         <member name="M:PayrollEngine.Lex.Packaging.PackageVersion.ToString">
             <summary>The version text as parsed</summary>
         </member>
+        <member name="T:PayrollEngine.Lex.Packaging.ServerInstallResult">
+            <summary>
+            Result of installing a server package
+            </summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerInstallResult.Outcome">
+            <summary>Outcome; <see cref="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.DryRun"/> for a check without installation</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerInstallResult.Manifest">
+            <summary>Package manifest</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerInstallResult.Directory">
+            <summary>Version folder; for a dry run the folder the installation would use</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerInstallResult.ExpectedOutcome">
+            <summary>For a dry run: the outcome an installation would have</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.Packaging.ServerInstallResult.Warnings">
+            <summary>Notes that do not stop the installation. For <see cref="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.Repaired"/> (also as
+            expected outcome of a dry run) the first note is the first difference of the installed files; then the problems
+            while removing leftovers of earlier runs</summary>
+        </member>
         <member name="T:PayrollEngine.Lex.Packaging.ServerNames">
             <summary>
             File names, folder names and platforms of the server package format
@@ -4885,7 +4938,9 @@
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.ServerPackageManifest.ComputeContentHash">
             <summary>
-            Compute the content hash: <c>sha256:</c> and the lower-case hex SHA-256 of the UTF-8 text with one line
+            Compute the content hash: <c>sha256:</c> and the lower-case hex SHA-256 of the UTF-8 text with the lines
+            <c>platform:&lt;platform&gt;</c>, <c>entryPoint:&lt;entryPoint&gt;</c>, one line
+            <c>profile:&lt;name&gt;:&lt;file&gt;</c> per profile sorted by name (ordinal) and one line
             <c>file:&lt;path&gt;:&lt;sha256&gt;</c> per file sorted by path (ordinal), each line ending with a line feed
             </summary>
         </member>
@@ -4953,7 +5008,8 @@
         <member name="T:PayrollEngine.Lex.Packaging.ServerPackageStore">
             <summary>
             Server packages in the <c>mcp</c> folder of a package store: list, select, verify, install and uninstall versions.
-            The store must not be on a network drive. The same version with a different content hash is rejected.
+            The store must not be on a network drive. The same version with a different content hash is rejected; an
+            installed version with the same content hash whose files differ is repaired.
             </summary>
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.#ctor(PayrollEngine.Lex.Packaging.PackageStore)">
@@ -4999,15 +5055,17 @@
         <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.InstallAsync(System.String,System.String,System.String,System.Boolean,System.Threading.CancellationToken)">
             <summary>
             Install a package file. The platform must match this machine; every profile must be present, readable and
-            free of credentials. Same version with the same content hash: <c>AlreadyInstalled</c>; with a different
-            content hash: rejected.
+            free of credentials. Version not installed: <c>Installed</c>; same version with the same content hash: the
+            installed files are verified (<see cref="M:PayrollEngine.Lex.Packaging.ServerPackageStore.Verify(PayrollEngine.Lex.Packaging.InstalledServerPackage)"/>), without difference <c>AlreadyInstalled</c> and nothing
+            changes, with a difference <c>Repaired</c> (the version is replaced, the first difference is the first
+            warning); same version with a different content hash: rejected; unreadable installation record: rejected.
             </summary>
             <param name="packageFile">Package file (<c>.mcppkg</c>)</param>
             <param name="tool">Installing tool for installed.json, e.g. <c>pecmd McpInstall 1.3.1</c>; default the library</param>
             <param name="source">Origin for installed.json: <c>file</c> or <c>download</c></param>
             <param name="dryRun">Check the package (all files read and hashed) without lock and installation</param>
             <param name="cancellationToken">Cancellation token</param>
-            <returns>The outcome; <see cref="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.DryRun"/> for a dry run</returns>
+            <returns>The result; outcome <see cref="F:PayrollEngine.Lex.Packaging.PackageInstallOutcome.DryRun"/> with the expected outcome for a dry run</returns>
             <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The package is invalid, does not match the platform, or the version
             is installed with different content</exception>
             <exception cref="T:PayrollEngine.Lex.Packaging.PackageStoreException">The store is locked or the version is in use</exception>
@@ -5026,6 +5084,12 @@
             Open a server package file and check the manifest, the listed entries and the content hash
             </summary>
             <exception cref="T:PayrollEngine.Lex.Packaging.PackageFormatException">The package violates a rule or a limit</exception>
+        </member>
+        <member name="M:PayrollEngine.Lex.Packaging.ServerPackageStore.Plan(PayrollEngine.Lex.Packaging.ServerPackageManifest)">
+            <summary>
+            Expected outcome against the installed versions; the directory is the existing version folder, the
+            difference the first problem of an installed version with the same content
+            </summary>
         </member>
         <member name="T:PayrollEngine.Lex.Packaging.ServerProfile">
             <summary>
@@ -5082,7 +5146,8 @@
             Reads the snapshots of the lex packages installed in a package store, with the answer model of
             <see cref="T:PayrollEngine.Lex.ILexSource"/> (<see cref="T:PayrollEngine.Lex.SnapshotLexInfo"/>). All versions are loaded once when the source is
             created; versions without installation record are skipped, damaged or unreadable versions are listed with
-            their error. The manifest identifier is <c>&lt;packageId&gt;@&lt;version&gt;/&lt;authority&gt;/&lt;regulation&gt;/&lt;validFrom&gt;</c>.
+            their error. A version whose manifest identifier is already loaded from another version folder (e.g. folders
+            <c>2026.1</c> and <c>2026.1.0</c>) is not loaded and listed as damaged. The manifest identifier is <c>&lt;packageId&gt;@&lt;version&gt;/&lt;authority&gt;/&lt;regulation&gt;/&lt;validFrom&gt;</c>.
             </summary>
         </member>
         <member name="M:PayrollEngine.Lex.Packaging.StoreLexSource.#ctor(PayrollEngine.Lex.Packaging.LexPackageStore,System.Boolean)">

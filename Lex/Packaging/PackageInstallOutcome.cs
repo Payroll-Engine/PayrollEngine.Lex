@@ -15,5 +15,9 @@ public enum PackageInstallOutcome
     Replaced,
 
     /// <summary>Dry run: the package was checked, nothing was written</summary>
-    DryRun
+    DryRun,
+
+    /// <summary>The same version with the same content (and evidence level) is installed, but its files differ from
+    /// the manifest; the version was replaced</summary>
+    Repaired
 }

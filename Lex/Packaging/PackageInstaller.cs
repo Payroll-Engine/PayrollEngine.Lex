@@ -136,7 +136,7 @@ internal static class PackageInstaller
             }
             catch
             {
-                Directory.Move(trash, replaceDirectory);
+                Restore(trash, replaceDirectory, packageId, version);
                 throw;
             }
             return target;
@@ -158,7 +158,26 @@ internal static class PackageInstaller
     }
 
     /// <summary>
-    /// Remove versions of a package: each version is moved to the trash, then deleted; an empty package folder is removed
+    /// Move the replaced version back from the trash after a failed commit
+    /// </summary>
+    /// <exception cref="PackageStoreException">The version cannot be moved back; it is no longer installed</exception>
+    private static void Restore(string trash, string directory, string packageId, string version)
+    {
+        try
+        {
+            Directory.Move(trash, directory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new PackageStoreException(
+                $"Version {version} of {packageId} could not be replaced, and the previous installation could not be restored; " +
+                $"install the package again: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    /// Remove versions of a package: each version is moved to the trash, then deleted; an empty package folder is
+    /// removed. The versions are determined while the lock is held.
     /// </summary>
     /// <param name="store">Package store</param>
     /// <param name="kind">Package kind</param>
@@ -169,19 +188,7 @@ internal static class PackageInstaller
     internal static List<string> Uninstall(PackageStore store, PackageKind kind, string packageId, string version)
     {
         var removed = new List<string>();
-        if (string.IsNullOrWhiteSpace(packageId) || !Directory.Exists(store.KindDirectory(kind)))
-        {
-            return removed;
-        }
-        var packageDirectory = FindPackageDirectory(store.KindDirectory(kind), packageId);
-        if (packageDirectory == null)
-        {
-            return removed;
-        }
-        var versions = version == null
-            ? VersionDirectories(packageDirectory).ToList()
-            : new[] { FindVersionDirectory(packageDirectory, version) }.Where(x => x != null).ToList();
-        if (versions.Count == 0)
+        if (string.IsNullOrWhiteSpace(packageId) || FindVersions(store, kind, packageId, version).Versions.Count == 0)
         {
             return removed;
         }
@@ -189,6 +196,11 @@ internal static class PackageInstaller
         using (store.AcquireLock(CancellationToken.None))
         {
             store.CleanUp();
+            var (packageDirectory, versions) = FindVersions(store, kind, packageId, version);
+            if (versions.Count == 0)
+            {
+                return removed;
+            }
             Directory.CreateDirectory(store.TrashDirectory);
             foreach (var directory in versions)
             {
@@ -203,6 +215,23 @@ internal static class PackageInstaller
             store.CleanUp();
         }
         return removed;
+    }
+
+    /// <summary>
+    /// Package folder and version folders of a package; all versions when <paramref name="version"/> is null
+    /// </summary>
+    private static (string PackageDirectory, List<string> Versions) FindVersions(PackageStore store, PackageKind kind,
+        string packageId, string version)
+    {
+        var packageDirectory = FindPackageDirectory(store.KindDirectory(kind), packageId);
+        if (packageDirectory == null)
+        {
+            return (null, []);
+        }
+        var versions = version == null
+            ? VersionDirectories(packageDirectory).ToList()
+            : new[] { FindVersionDirectory(packageDirectory, version) }.Where(x => x != null).ToList();
+        return (packageDirectory, versions);
     }
 
     private static void Move(string source, string target, string packageId, string version)

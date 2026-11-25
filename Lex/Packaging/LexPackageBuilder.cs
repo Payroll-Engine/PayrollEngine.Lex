@@ -11,7 +11,7 @@ namespace PayrollEngine.Lex.Packaging;
 
 /// <summary>
 /// Writes a lex package from a declaration: checks every satellite (snapshot present and current, no open entries,
-/// files complete, paths, limits, no credentials), builds the lookup index and the manifest and writes the archive
+/// files complete, no links, paths, limits, no credentials), builds the lookup index and the manifest and writes the archive
 /// deterministically. All findings are collected; a declaration with a finding writes nothing.
 /// </summary>
 public static class LexPackageBuilder
@@ -167,7 +167,11 @@ public static class LexPackageBuilder
         if (declaration.License != null)
         {
             licensePath = Resolve(baseDirectory, declaration.License);
-            if (!File.Exists(licensePath))
+            if (IsLink(new FileInfo(licensePath)))
+            {
+                Find(LexPackRule.Path, null, declaration.License, "the license file is a link");
+            }
+            else if (!File.Exists(licensePath))
             {
                 Find(LexPackRule.Declaration, null, declaration.License, "license file not found");
             }
@@ -300,6 +304,21 @@ public static class LexPackageBuilder
         }
         work.RegulationName = regulationName;
 
+        // links are no source: a packed file must be the file of the .lex folder
+        if (IsLink(new DirectoryInfo(lexDirectory)))
+        {
+            find(LexPackRule.Path, name, ".lex", "the .lex folder is a link");
+            return work;
+        }
+        foreach (var fileName in new[] { LexManifestFileName, SnapshotOperation.SnapshotFileName })
+        {
+            if (IsLink(new FileInfo(Path.Combine(lexDirectory, fileName))))
+            {
+                find(LexPackRule.Path, name, fileName, "the file is a link");
+                return work;
+            }
+        }
+
         // lex.json and snapshot.json
         Manifest lexManifest;
         try
@@ -389,6 +408,13 @@ public static class LexPackageBuilder
         {
             var localPath = Path.Combine(lexDirectory, fileName);
             var isContent = contentNames.Contains(fileName);
+            if (IsLink(new FileInfo(localPath)))
+            {
+                // not read: the verification below takes the hash from the snapshot
+                absent.Add(fileName);
+                find(LexPackRule.Path, name, fileName, "the file is a link");
+                continue;
+            }
             if (!File.Exists(localPath))
             {
                 absent.Add(fileName);
@@ -519,6 +545,10 @@ public static class LexPackageBuilder
             }
         }
     }
+
+    /// <summary>An existing file or folder that is a link, or a dangling link</summary>
+    private static bool IsLink(FileSystemInfo info) =>
+        info.LinkTarget != null || (info.Exists && FileSystemLinks.IsLink(info));
 
     /// <summary>Resolve a declaration path (forward slashes) against a folder</summary>
     private static string Resolve(string baseDirectory, string relativePath) =>

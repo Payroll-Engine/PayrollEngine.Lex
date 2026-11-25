@@ -35,7 +35,8 @@ public enum LexPackRule
     /// <summary>A satellite is declared twice, or two satellites have the same authority, regulation and validFrom</summary>
     Duplicate,
 
-    /// <summary>A file or satellite name violates the package path rule</summary>
+    /// <summary>A file or satellite name violates the package path rule, or a source is a link (the .lex folder,
+    /// lex.json, snapshot.json, a file of the snapshot or the license file)</summary>
     Path,
 
     /// <summary>A package limit is exceeded</summary>

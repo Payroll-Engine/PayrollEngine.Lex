@@ -9,7 +9,8 @@ namespace PayrollEngine.Lex.Packaging;
 
 /// <summary>
 /// Server packages in the <c>mcp</c> folder of a package store: list, select, verify, install and uninstall versions.
-/// The store must not be on a network drive. The same version with a different content hash is rejected.
+/// The store must not be on a network drive. The same version with a different content hash is rejected; an
+/// installed version with the same content hash whose files differ is repaired.
 /// </summary>
 public sealed class ServerPackageStore
 {
@@ -57,20 +58,23 @@ public sealed class ServerPackageStore
                     limits, ParseManifest))
                 .ToList();
             var defaultIndex = InstalledVersionReader.DefaultIndex(loaded.Select(x => (x.Version, x.State)).ToList());
-            result.AddRange(loaded.Select((x, index) => new InstalledServerPackage
-            {
-                PackageId = x.PackageId,
-                Version = x.Version,
-                Directory = x.Directory,
-                Manifest = x.Manifest,
-                Record = x.Record,
-                State = x.State,
-                Reason = x.Reason,
-                IsDefault = index == defaultIndex
-            }));
+            result.AddRange(loaded.Select((x, index) => Load(x, index == defaultIndex)));
         }
         return result;
     }
+
+    private static InstalledServerPackage Load(InstalledVersionReader.Loaded<ServerPackageManifest> loaded, bool isDefault) =>
+        new()
+        {
+            PackageId = loaded.PackageId,
+            Version = loaded.Version,
+            Directory = loaded.Directory,
+            Manifest = loaded.Manifest,
+            Record = loaded.Record,
+            State = loaded.State,
+            Reason = loaded.Reason,
+            IsDefault = isDefault
+        };
 
     /// <summary>
     /// Select an installed version
@@ -132,19 +136,21 @@ public sealed class ServerPackageStore
 
     /// <summary>
     /// Install a package file. The platform must match this machine; every profile must be present, readable and
-    /// free of credentials. Same version with the same content hash: <c>AlreadyInstalled</c>; with a different
-    /// content hash: rejected.
+    /// free of credentials. Version not installed: <c>Installed</c>; same version with the same content hash: the
+    /// installed files are verified (<see cref="Verify"/>), without difference <c>AlreadyInstalled</c> and nothing
+    /// changes, with a difference <c>Repaired</c> (the version is replaced, the first difference is the first
+    /// warning); same version with a different content hash: rejected; unreadable installation record: rejected.
     /// </summary>
     /// <param name="packageFile">Package file (<c>.mcppkg</c>)</param>
     /// <param name="tool">Installing tool for installed.json, e.g. <c>pecmd McpInstall 1.3.1</c>; default the library</param>
     /// <param name="source">Origin for installed.json: <c>file</c> or <c>download</c></param>
     /// <param name="dryRun">Check the package (all files read and hashed) without lock and installation</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>The outcome; <see cref="PackageInstallOutcome.DryRun"/> for a dry run</returns>
+    /// <returns>The result; outcome <see cref="PackageInstallOutcome.DryRun"/> with the expected outcome for a dry run</returns>
     /// <exception cref="PackageFormatException">The package is invalid, does not match the platform, or the version
     /// is installed with different content</exception>
     /// <exception cref="PackageStoreException">The store is locked or the version is in use</exception>
-    public Task<PackageInstallOutcome> InstallAsync(string packageFile, string tool, string source, bool dryRun = false,
+    public Task<ServerInstallResult> InstallAsync(string packageFile, string tool, string source, bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageFile);
@@ -194,7 +200,7 @@ public sealed class ServerPackageStore
         }
     }
 
-    private PackageInstallOutcome Install(string packageFile, string tool, string source, bool dryRun,
+    private ServerInstallResult Install(string packageFile, string tool, string source, bool dryRun,
         CancellationToken cancellationToken)
     {
         var (reader, manifest, manifestBytes) = OpenPackage(packageFile, limits);
@@ -214,17 +220,32 @@ public sealed class ServerPackageStore
                 {
                     reader.Copy(file, null, cancellationToken);
                 }
-                Plan(manifest);
-                return PackageInstallOutcome.DryRun;
+                var dryRunPlan = Plan(manifest);
+                return new ServerInstallResult
+                {
+                    Outcome = PackageInstallOutcome.DryRun,
+                    ExpectedOutcome = dryRunPlan.Outcome,
+                    Manifest = manifest,
+                    Directory = dryRunPlan.Directory ?? Path.Combine(KindDirectory, manifest.PackageId, manifest.Version),
+                    Warnings = dryRunPlan.Difference != null ? [dryRunPlan.Difference] : []
+                };
             }
 
             using (Store.AcquireLock(cancellationToken))
             {
-                Store.CleanUp();
+                var cleanUpWarnings = Store.CleanUp();
                 var plan = Plan(manifest);
+                var warnings = plan.Difference != null ? [plan.Difference] : new List<string>();
+                warnings.AddRange(cleanUpWarnings);
                 if (plan.Outcome == PackageInstallOutcome.AlreadyInstalled)
                 {
-                    return plan.Outcome;
+                    return new ServerInstallResult
+                    {
+                        Outcome = plan.Outcome,
+                        Manifest = manifest,
+                        Directory = plan.Directory,
+                        Warnings = warnings
+                    };
                 }
                 var record = new InstalledRecord
                 {
@@ -240,11 +261,17 @@ public sealed class ServerPackageStore
                     Platform = manifest.Platform,
                     Source = source
                 };
-                PackageInstaller.Install(Store, PackageKind.McpServer, manifest.PackageId, manifest.Version,
+                var directory = PackageInstaller.Install(Store, PackageKind.McpServer, manifest.PackageId, manifest.Version,
                     staging => Extract(reader, manifest, manifestBytes, staging, cancellationToken), record,
                     plan.Directory, BeforeCommit, cancellationToken);
-                Store.CleanUp();
-                return plan.Outcome;
+                warnings.AddRange(Store.CleanUp());
+                return new ServerInstallResult
+                {
+                    Outcome = plan.Outcome,
+                    Manifest = manifest,
+                    Directory = directory,
+                    Warnings = warnings
+                };
             }
         }
     }
@@ -270,18 +297,23 @@ public sealed class ServerPackageStore
         }
     }
 
-    private (PackageInstallOutcome Outcome, string Directory) Plan(ServerPackageManifest manifest)
+    /// <summary>
+    /// Expected outcome against the installed versions; the directory is the existing version folder, the
+    /// difference the first problem of an installed version with the same content
+    /// </summary>
+    private (PackageInstallOutcome Outcome, string Directory, string Difference) Plan(ServerPackageManifest manifest)
     {
         var packageDirectory = PackageInstaller.FindPackageDirectory(KindDirectory, manifest.PackageId);
         var versionDirectory = PackageInstaller.FindVersionDirectory(packageDirectory, manifest.Version);
         if (versionDirectory == null)
         {
-            return (PackageInstallOutcome.Installed, null);
+            return (PackageInstallOutcome.Installed, null, null);
         }
         var recordPath = Path.Combine(versionDirectory, InstalledRecord.FileName);
         if (!File.Exists(recordPath))
         {
-            return (PackageInstallOutcome.Installed, versionDirectory);
+            // leftover without installation record: not installed
+            return (PackageInstallOutcome.Installed, versionDirectory, null);
         }
         InstalledRecord record;
         try
@@ -297,7 +329,12 @@ public sealed class ServerPackageStore
         {
             throw new PackageFormatException($"Version {manifest.Version} of {manifest.PackageId} is installed with different content.");
         }
-        return (PackageInstallOutcome.AlreadyInstalled, versionDirectory);
+        var installed = Load(InstalledVersionReader.Read(versionDirectory, Path.GetFileName(packageDirectory),
+            ServerNames.ManifestFileName, PackageKind.McpServer, limits, ParseManifest), isDefault: false);
+        var difference = Verify(installed).FirstOrDefault();
+        return difference == null
+            ? (PackageInstallOutcome.AlreadyInstalled, versionDirectory, null)
+            : (PackageInstallOutcome.Repaired, versionDirectory, difference);
     }
 
     private static void Extract(PackageArchiveReader reader, ServerPackageManifest manifest, byte[] manifestBytes,

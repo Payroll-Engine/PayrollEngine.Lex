@@ -402,8 +402,10 @@ build as `PayrollEngine.LexPackage.schema.json`).
 `LexPackageBuilder.PackAsync` checks the satellites and writes `<packageId>.<version>.lexpkg` (default folder `nupkgs`
 next to the declaration). The package is deterministic: the same state gives the same bytes (sorted entries, fixed
 entry time, `created` is the latest snapshot time). Rules (`LexPackRule`): the snapshot must match `lex.json` and the
-`.lex` folder, no open entries, no credentials in the snapshot (findings never show the value), path rule and limits,
-and a published version is never overwritten. The content hash of the manifest covers the satellites, snapshots,
+`.lex` folder, no open entries, no credentials in the snapshot (findings never show the value), no links as source
+(the `.lex` folder, its files and the license file), path rule and limits, and a published version is never
+overwritten. The path rule rejects control and format characters (such as direction marks and zero-width
+characters) besides separators, reserved characters and device names. The content hash of the manifest covers the satellites, snapshots,
 indexes and content files, not the evidence level: two packages of the same state have the same content hash.
 
 ```csharp
@@ -444,9 +446,14 @@ Installed packages live in a package store, by default per user below `<LocalApp
 
 An installation takes the store lock, extracts into a staging folder with path, size and hash checks and becomes
 visible by one rename; an aborted installation leaves the store unchanged. The same version with the same content
-hash is `AlreadyInstalled` (another evidence level is `Replaced`); the same version with a different content hash is
-rejected. Without version, the default version is the highest version without pre-release suffix, otherwise the
-highest pre-release.
+hash and evidence level is checked file by file: unchanged it is `AlreadyInstalled` and nothing is written; a
+changed, missing or additional file makes it `Repaired` — the version is replaced like a level change, and the first
+difference is the first entry of `LexInstallResult.Warnings`. Another evidence level is `Replaced`; the same version
+with a different content hash, or with an unreadable `installed.json`, is rejected (uninstall it first). A dry run
+reports the expected outcome in `ExpectedOutcome` and writes nothing. A replacement moves the old version to the
+trash first and moves it back when the new version cannot take its place (for example an open file on Windows), so
+the previous state stays. Without version, the default version is the highest version without pre-release suffix,
+otherwise the highest pre-release.
 
 ```csharp
 var store = new LexPackageStore(PackageStore.Open(PackageStore.DefaultRoot()));
@@ -498,9 +505,21 @@ the manifest, throws `PackageFormatException`.
 ### Server Packages
 
 A server package (`.mcppkg`) holds a self-contained server program for one platform with its profiles
-(`ServerPackageManifest`, `ServerProfile`). `ServerPackageStore` installs it below `<store>/mcp/` with the same
-mechanics; the store must not be on a network drive. `ServerPackageManifest.VerifyInstallation` is the self-test of
-an installed server.
+(`ServerPackageManifest`, `ServerProfile`). Its content hash covers the platform, the entry point, the profiles
+(name and file) and every file. `ServerPackageStore` installs it below `<store>/mcp/` with the same mechanics and
+rules (`Installed`, `AlreadyInstalled`, `Repaired`); the store must not be on a network drive. `InstallAsync` returns
+a `ServerInstallResult` with the outcome, the manifest, the version folder, the expected outcome of a dry run and the
+warnings. `ServerPackageManifest.VerifyInstallation` is the self-test of an installed server; a server that fails it
+is repaired by installing the same package again.
+
+```csharp
+var servers = new ServerPackageStore(PackageStore.Open(PackageStore.DefaultRoot(), rejectNetworkDrive: true));
+var result = await servers.InstallAsync("Example.Mcp.Server.1.3.1.linux-x64.mcppkg", "MyTool 1.0", "file");
+if (result.Outcome == PackageInstallOutcome.Repaired)
+{
+    Console.WriteLine($"Repaired {result.Directory}: {result.Warnings[0]}");
+}
+```
 
 ---
 
