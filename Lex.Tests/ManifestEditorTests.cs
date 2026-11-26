@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 
@@ -21,7 +22,7 @@ public class ManifestEditorTests
         """;
 
     private static Verification Auto(string evidence, string date = "2026-02-01") =>
-        SourceVerifier.AutoVerification(DateOnly.Parse(date), evidence);
+        SourceVerifier.AutoVerification(DateOnly.Parse(date, CultureInfo.InvariantCulture), evidence);
 
     private static JsonElement Entry(ManifestEditor editor, string key)
     {

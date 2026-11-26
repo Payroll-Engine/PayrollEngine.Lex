@@ -65,14 +65,17 @@ internal sealed class SourceNumbers
         return hits.Distinct();
     }
 
-    private static void AddHit(Dictionary<decimal, List<(int Index, int Length)>> hits, decimal value, Match match)
+    private static void AddHit(Dictionary<decimal, List<(int Index, int Length)>> hits, decimal value, int index, int length)
     {
         if (!hits.TryGetValue(value, out var list))
         {
             hits[value] = list = [];
         }
-        list.Add((match.Index, match.Length));
+        list.Add((index, length));
     }
+
+    private static void AddHit(Dictionary<decimal, List<(int Index, int Length)>> hits, decimal value, Match match) =>
+        AddHit(hits, value, match.Index, match.Length);
 
     /// <summary>
     /// Numerals and numbers in words
@@ -149,6 +152,21 @@ internal sealed class SourceNumbers
                     AddHit(numbers.percentHits, value, match);
                 }
             }
+            var columns = SpaceColumns(match).ToList();
+            foreach (var (value, index, length) in columns)
+            {
+                numbers.Numerals.Add(value);
+                AddDigits(numbers.numeralDigits, value, length);
+                AddHit(numbers.numeralHits, value, index, length);
+            }
+            // the percent sign follows the last column only
+            if (percent && columns.Count > 0 && columns[^1].Index + columns[^1].Length == match.Index + match.Length)
+            {
+                var (value, index, length) = columns[^1];
+                numbers.Percents.Add(value);
+                AddDigits(numbers.percentDigits, value, length);
+                AddHit(numbers.percentHits, value, index, length);
+            }
         }
         foreach (Match match in languages.ScaleWord.Matches(text))
         {
@@ -209,6 +227,28 @@ internal sealed class SourceNumbers
             {
                 yield return Math.Round(number, 6);
             }
+        }
+    }
+
+    // a single space is a group separator (1 500 000) and a column separator of a table row (2 110 30 140):
+    // a token with single spaces as its only separators is also read column by column, besides the group reading;
+    // a group with a leading zero (the 000 of 1 500 000) is no column
+    private static IEnumerable<(decimal Value, int Index, int Length)> SpaceColumns(Match match)
+    {
+        var token = match.Value;
+        if (match.Groups["lakh"].Success || !token.Contains(' ') || !token.All(x => char.IsDigit(x) || x == ' '))
+        {
+            yield break;
+        }
+        var offset = 0;
+        foreach (var column in token.Split(' '))
+        {
+            if ((column.Length == 1 || column[0] != '0') &&
+                decimal.TryParse(column, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+            {
+                yield return (value, match.Index + offset, column.Length);
+            }
+            offset += column.Length + 1;
         }
     }
 }

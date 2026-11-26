@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -262,7 +263,7 @@ public sealed class SnapshotWriter
 
         var snapshot = new Snapshot
         {
-            Created = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            Created = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             Tool = $"pecmd LexSnapshot {ToolVersion}",
             Authority = manifest.Authority,
             Regulation = manifest.Regulation,
