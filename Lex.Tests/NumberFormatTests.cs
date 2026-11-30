@@ -265,6 +265,17 @@ public class NumberFormatTests
             "rate").Match);
 
     [Fact]
+    public void PercentHeader_CellsWithBlocks_IsFound() =>
+        Assert.Equal(SourceMatch.Found, VerifyHtml("0.12",
+            "<table><caption>Table 4: Contribution rates</caption><thead><tr>" +
+            "<th>\n<p>Period</p>\n</th><th>\n<p>General contribution rate (%)</p>\n</th>" +
+            "<th>\n<p>Transitional rate (%) for members<br>\n(from 1&nbsp;July 2016)</p>\n</th></tr></thead>" +
+            "<tbody><tr><td>\n<p>1&nbsp;July 2025 onwards</p>\n</td><td>\n<p class=\"right\">12.00</p>\n</td>" +
+            "<td>\n<p class=\"right\">10</p>\n</td></tr>" +
+            "<tr><td>\n<p>1&nbsp;July 2024 – 30&nbsp;June 2025</p>\n</td><td>\n<p class=\"right\">11.50</p>\n</td>" +
+            "<td>\n<p class=\"right\">9</p>\n</td></tr></tbody></table>", "rate", "2025-07-01").Match);
+
+    [Fact]
     public void PercentHeader_TextWithoutCells_IsNotFound() =>
         Assert.Equal(SourceMatch.NotFound,
             Verify("0.12", "Period General contribution rate %\n1 July 2025 30 June 2026 12.00 10", "rate").Match);

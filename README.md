@@ -688,7 +688,7 @@ the text into sections:
 
 | Format | Sections |
 |:--|:--|
-| HTML | One per document heading |
+| HTML | One per document heading; a table row is one line with tab-separated cells (paragraphs, line breaks and lists inside a cell are spaces, a table inside a cell is read as its own table) |
 | Text (`.txt`, `.csv`) | One section |
 | Spreadsheets (`.xls`, `.xlsx`, `.xlsb`, `.ods`) | One per sheet, numbers in invariant format |
 | PDF | One per page (text layer), plus the values of the form fields |

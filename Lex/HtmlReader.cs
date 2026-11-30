@@ -9,7 +9,10 @@ namespace PayrollEngine.Lex;
 /// <summary>
 /// Tolerant HTML tokenizer: extracts the text of a page as sections (headings h1-h4).
 /// Script, style and comment blocks are dropped, block elements become line breaks and
-/// table cells are separated by tabs, so that the numbers of one table row stay on one line.
+/// table cells are separated by tabs, so that the numbers of one table row stay on one line:
+/// inside a table cell a block element (<c>p</c>, <c>br</c>, <c>div</c>, <c>li</c>, ...) is a space.
+/// A table inside a cell is read as its own table (its rows are lines). A new row, a row group or
+/// the end of the table closes an unclosed cell.
 /// </summary>
 internal static class HtmlReader
 {
@@ -25,18 +28,24 @@ internal static class HtmlReader
         "script", "style", "noscript", "template"
     };
 
-    /// <summary>Elements that start a new line; h5 and h6 are text, not sections</summary>
+    /// <summary>Elements that start a new line, inside a table cell a space; h5 and h6 are text, not sections</summary>
     private static readonly HashSet<string> BlockElements = new(StringComparer.OrdinalIgnoreCase)
     {
-        "address", "article", "aside", "blockquote", "br", "button", "caption", "dd", "details", "div", "dl", "dt",
+        "address", "article", "aside", "blockquote", "br", "button", "dd", "details", "div", "dl", "dt",
         "fieldset", "figcaption", "figure", "footer", "form", "h5", "h6", "header", "hr", "label", "legend", "li",
-        "main", "nav", "ol", "option", "p", "pre", "section", "summary", "table", "tbody", "tfoot", "thead", "tr", "ul"
+        "main", "nav", "ol", "option", "p", "pre", "section", "summary", "ul"
     };
 
     /// <summary>Table cells, separated by tabs</summary>
     private static readonly HashSet<string> CellElements = new(StringComparer.OrdinalIgnoreCase)
     {
         "td", "th"
+    };
+
+    /// <summary>Table rows, row groups and the caption: a new line, they close an unclosed cell</summary>
+    private static readonly HashSet<string> RowElements = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "tr", "thead", "tbody", "tfoot", "caption"
     };
 
     /// <summary>Horizontal white space including non-breaking and zero-width spaces</summary>
@@ -52,6 +61,8 @@ internal static class HtmlReader
         var text = new StringBuilder();
         StringBuilder headingText = null;
         // text inside a heading element goes to headingText, other text to the current section
+        // open cell state per table level, the first level is the page outside any table
+        var openCells = new List<bool> { false };
         var position = 0;
 
         while (position < html.Length)
@@ -121,16 +132,40 @@ internal static class HtmlReader
             }
 
             var target = headingText ?? text;
-            if (CellElements.Contains(name))
+            if (string.Equals(name, "table", StringComparison.OrdinalIgnoreCase))
             {
+                if (closing)
+                {
+                    // the end of a table closes its open cell and returns to the enclosing table
+                    openCells[^1] = false;
+                    if (openCells.Count > 1)
+                    {
+                        openCells.RemoveAt(openCells.Count - 1);
+                    }
+                }
+                else
+                {
+                    openCells.Add(false);
+                }
+                target.Append('\n');
+            }
+            else if (CellElements.Contains(name))
+            {
+                openCells[^1] = !closing;
                 if (!closing)
                 {
                     target.Append('\t');
                 }
             }
+            else if (RowElements.Contains(name))
+            {
+                openCells[^1] = false;
+                target.Append('\n');
+            }
             else if (BlockElements.Contains(name))
             {
-                target.Append('\n');
+                // a block inside a cell keeps the cell on the line of its row
+                target.Append(openCells[^1] ? ' ' : '\n');
             }
             else
             {
