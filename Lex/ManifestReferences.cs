@@ -84,6 +84,7 @@ public static class ManifestReferences
     /// </summary>
     /// <param name="manifest">Manifest</param>
     /// <param name="url">Source URL (exact text)</param>
+    // ReSharper disable once UnusedMember.Global
     public static List<string> FilesOfSource(Manifest manifest, string url)
     {
         ArgumentNullException.ThrowIfNull(manifest);

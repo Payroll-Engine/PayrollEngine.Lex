@@ -164,10 +164,9 @@ public sealed class LanguageSet
         string Words(Func<LanguageProfile, IEnumerable<string>> words, bool ignoreCase = true) =>
             LanguageProfile.Alternation(profiles, words, ignoreCase);
 
-        Scales = profiles
-            .SelectMany(p => p.ScaleWords)
-            .GroupBy(x => x.Word.ToLowerInvariant())
-            .ToDictionary(x => x.Key, x => x.First().Factor);
+        Scales = Factors(profiles.SelectMany(p => p.ScaleWords));
+        ScaleAbbreviationFactors = Factors(profiles.SelectMany(p => p.ScaleAbbreviations));
+        MinorUnitFactors = Factors(profiles.SelectMany(p => p.MinorUnits));
 
         // numbers ------------------------------------------------------------
 
@@ -175,6 +174,27 @@ public sealed class LanguageSet
         PercentSign = new(
             @"\G[ \u00a0\u202f]?(?:%|(?:" + Words(p => p.PercentWords) + @")(?!\p{L}))",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // a table column header of percentages: a cell without digits ending with %, (%), [%] or a percent word
+        // (Rate (%), in %, Satz in Prozent, Taux (%)); Percentage or Rate (% of wages) is no such header
+        PercentHeader = new(
+            @"^(?:[^\d]*[\s(\[])?(?:%|(?<!\p{L})(?:" + Words(p => p.PercentWords) + @"))\s*[)\]]?$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // a scale abbreviation directly after an amount with a currency sign: $10m, US$1.5bn, € 250k;
+        // without currency sign (10m, a 5k run) or with a space before the abbreviation (10 m) it is no scale
+        ScaleAbbreviation = new(
+            @"(?<=\p{Sc}[ \u00a0]?)(?<number>\d+(?:\.\d+|,\d{1,2}(?!\d))?)(?<scale>" +
+            Words(p => p.ScaleAbbreviations.Select(x => x.Word)) + @")(?![\p{L}\d])",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // a minor currency unit after a numeral, also at the start of the next line (a wrapped PDF line):
+        // 91 cents, 88 cents per kilometre, 30 Cent; per cent is a percent word (a word between the number and the
+        // unit). Case-sensitive: a section number before a title (6 Cents per kilometre rate) is no amount
+        MinorUnit = new(
+            @"(?<![\d.,])(?<number>\d+(?:\.\d+|,\d{1,2}(?!\d))?)[ \u00a0\n]?(?<unit>" +
+            Words(p => p.MinorUnits.Select(x => x.Word), ignoreCase: false) + @")(?!\p{L})",
+            RegexOptions.Compiled);
 
         // a numeral directly before the scale word: "a million" holds no number; a decimal comma with one or two
         // digits (1,5 Mio.), a comma before three digits is a group separator (1,000 million holds no number)
@@ -206,6 +226,14 @@ public sealed class LanguageSet
         // 1. Januar 2025, 1er janvier 2025, 1 de enero de 2025, 1° gennaio 2025, 1º de janeiro de 2025
         var dayLink = "(?:(?:" + Words(p => p.DayLinks) + @")\s+)?";
         var dayMonthDate = @"\d{1,2}(?:st|nd|rd|th|er|\.|°|º|ª)?\s*" + dayLink + @"(?:de\s+)?" + month + @"\.?(?:\s+de)?,?\s+";
+
+        // a written date with day, month name and year: 1 January 2026, January 1, 2026, 31st March 2027,
+        // 1. Januar 2026, 1er janvier 2026, 1 de enero de 2026; a date without year (1 January) is no date value
+        WrittenDate = new(
+            @"(?:(?<![\p{L}\d.,])(?<day>\d{1,2})(?:st|nd|rd|th|er|\.|°|º|ª)?\s*" + dayLink + @"(?:de\s+)?(?<!\p{L})(?<month>" +
+            monthWords + @")\.?(?:\s+de)?,?\s+|(?<!\p{L})(?<month>" + monthWords + @")\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?,?\s+)" +
+            @"(?<year>\d{4})(?![\d.,]\d|\d)",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // the month (and day) of a date directly before its year: January 2026, January 1, 2026, 1 January 2026,
         // the 1st day of April, 2026, 1. Januar 2026, 17.09.2026
@@ -340,8 +368,46 @@ public sealed class LanguageSet
         return day is < 1 or > 31 ? null : (month, day);
     }
 
+    /// <summary>Written date with day, month name and year (see <see cref="DateValue"/>)</summary>
+    internal Regex WrittenDate { get; }
+
+    /// <summary>
+    /// Value of a written date as number yyyyMMdd (<c>31 March 2027</c>: 20270331); null for a month name of several
+    /// months, a year outside 1990–2100 or a day the month does not have
+    /// </summary>
+    /// <param name="match">Match of <see cref="WrittenDate"/></param>
+    internal decimal? DateValue(Match match)
+    {
+        if (!MonthNumbers.TryGetValue(match.Groups["month"].Value, out var month))
+        {
+            return null;
+        }
+        var year = int.Parse(match.Groups["year"].Value, CultureInfo.InvariantCulture);
+        var day = int.Parse(match.Groups["day"].Value, CultureInfo.InvariantCulture);
+        if (year is < YearAnalyzer.MinYear or > YearAnalyzer.MaxYear || day < 1 || day > DateTime.DaysInMonth(year, month))
+        {
+            return null;
+        }
+        return year * 10000m + month * 100m + day;
+    }
+
+    private static Dictionary<string, decimal> Factors(IEnumerable<LanguageScale> words) =>
+        words
+            .GroupBy(x => x.Word.ToLowerInvariant())
+            .ToDictionary(x => x.Key, x => x.First().Factor);
+
     /// <summary>Factor of a scale word (e.g. million, Mio.)</summary>
     internal IReadOnlyDictionary<string, decimal> Scales { get; }
+    /// <summary>Factor of a scale abbreviation after an amount with currency sign (e.g. m, bn, k)</summary>
+    internal IReadOnlyDictionary<string, decimal> ScaleAbbreviationFactors { get; }
+    /// <summary>Factor of a minor currency unit (e.g. cents)</summary>
+    internal IReadOnlyDictionary<string, decimal> MinorUnitFactors { get; }
+    /// <summary>Scale abbreviation directly after an amount with currency sign (<c>$10m</c>)</summary>
+    internal Regex ScaleAbbreviation { get; }
+    /// <summary>Minor currency unit after a number (<c>91 cents</c>)</summary>
+    internal Regex MinorUnit { get; }
+    /// <summary>Table column header of percentages (<c>Rate (%)</c>, <c>in %</c>)</summary>
+    internal Regex PercentHeader { get; }
     /// <summary>Percent sign or word after a number</summary>
     internal Regex PercentSign { get; }
     /// <summary>Scale word after a number</summary>

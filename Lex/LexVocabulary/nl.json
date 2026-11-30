@@ -6,6 +6,7 @@
     { "word": "miljoen", "factor": 1000000 },
     { "word": "miljard", "factor": 1000000000 }
   ],
+  "minorUnits": [{ "word": "eurocent", "factor": 0.01 }, { "word": "cent", "factor": 0.01 }],
   "halfWords": ["de helft"],
   "oneAndHalfWords": ["anderhalf", "anderhalve"],
   "enumerationWords": ["en", "of"],

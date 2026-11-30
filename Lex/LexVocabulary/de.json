@@ -10,6 +10,7 @@
     { "word": "Milliarde", "factor": 1000000000 },
     { "word": "Milliarden", "factor": 1000000000 }
   ],
+  "minorUnits": [{ "word": "Cent", "factor": 0.01 }],
   "halfWords": ["die Hälfte"],
   "oneAndHalfWords": ["eineinhalb", "anderthalb"],
   "enumerationWords": ["und", "oder"],

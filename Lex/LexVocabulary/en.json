@@ -10,6 +10,15 @@
     { "word": "crore", "factor": 10000000 },
     { "word": "crores", "factor": 10000000 }
   ],
+  "scaleAbbreviations": [
+    { "word": "k", "factor": 1000 },
+    { "word": "m", "factor": 1000000 },
+    { "word": "bn", "factor": 1000000000 }
+  ],
+  "minorUnits": [
+    { "word": "cents", "factor": 0.01 },
+    { "word": "cent", "factor": 0.01 }
+  ],
   "halfWords": ["one-half", "one half"],
   "oneAndHalfWords": [
     "one and one-half", "one and one half", "one and a half",

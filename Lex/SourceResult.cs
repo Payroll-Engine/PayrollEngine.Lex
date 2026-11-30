@@ -41,7 +41,8 @@ public sealed class SourceResult
     /// <summary>Reason of an unreadable source; with several sources, the unreadable ones; reason of missing content</summary>
     public string Reason { get; internal init; }
 
-    /// <summary>Why the evidence of an ambiguous entry is weak</summary>
+    /// <summary>Why the evidence of an ambiguous entry is weak; for a partial entry the year-weak numbers among the
+    /// numbers found, which make the entry ambiguous once the missing numbers are found (null without)</summary>
     public string Ambiguity { get; internal init; }
 
     /// <summary>Source quote of the entry</summary>

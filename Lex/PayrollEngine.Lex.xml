@@ -1914,6 +1914,14 @@
         <member name="P:PayrollEngine.Lex.LanguageProfile.ScaleWords">
             <summary>Scale words after a numeral with their factor (<c>million</c>, <c>Mio.</c>, <c>lakh</c>)</summary>
         </member>
+        <member name="P:PayrollEngine.Lex.LanguageProfile.ScaleAbbreviations">
+            <summary>Scale abbreviations directly after an amount with a currency sign, with their factor
+            (<c>$10m</c>, <c>$1.5bn</c>, <c>$250k</c>); without currency sign or with a space they are no scale (<c>10 m</c>)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.LanguageProfile.MinorUnits">
+            <summary>Minor currency units after a numeral with their factor below 1 (<c>cents</c> = 0.01: <c>91 cents</c> is 0.91),
+            case-sensitive (a title <c>6 Cents per kilometre rate</c> holds no amount)</summary>
+        </member>
         <member name="P:PayrollEngine.Lex.LanguageProfile.HalfWords">
             <summary>Words for one half (<c>one-half</c>, <c>die Hälfte</c>)</summary>
         </member>
@@ -1996,7 +2004,7 @@
             </summary>
         </member>
         <member name="T:PayrollEngine.Lex.LanguageScale">
-            <summary>Scale word of a language with its factor (<c>Mio.</c> = 1,000,000)</summary>
+            <summary>Scale word or unit word of a language with its factor (<c>Mio.</c> = 1,000,000, <c>cents</c> = 0.01)</summary>
         </member>
         <member name="P:PayrollEngine.Lex.LanguageScale.Word">
             <summary>Scale word</summary>
@@ -2084,8 +2092,33 @@
             <param name="before">Text before the year</param>
             <param name="start">Text position of the date in <paramref name="before"/></param>
         </member>
+        <member name="P:PayrollEngine.Lex.LanguageSet.WrittenDate">
+            <summary>Written date with day, month name and year (see <see cref="M:PayrollEngine.Lex.LanguageSet.DateValue(System.Text.RegularExpressions.Match)"/>)</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.LanguageSet.DateValue(System.Text.RegularExpressions.Match)">
+            <summary>
+            Value of a written date as number yyyyMMdd (<c>31 March 2027</c>: 20270331); null for a month name of several
+            months, a year outside 1990–2100 or a day the month does not have
+            </summary>
+            <param name="match">Match of <see cref="P:PayrollEngine.Lex.LanguageSet.WrittenDate"/></param>
+        </member>
         <member name="P:PayrollEngine.Lex.LanguageSet.Scales">
             <summary>Factor of a scale word (e.g. million, Mio.)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.LanguageSet.ScaleAbbreviationFactors">
+            <summary>Factor of a scale abbreviation after an amount with currency sign (e.g. m, bn, k)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.LanguageSet.MinorUnitFactors">
+            <summary>Factor of a minor currency unit (e.g. cents)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.LanguageSet.ScaleAbbreviation">
+            <summary>Scale abbreviation directly after an amount with currency sign (<c>$10m</c>)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.LanguageSet.MinorUnit">
+            <summary>Minor currency unit after a number (<c>91 cents</c>)</summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.LanguageSet.PercentHeader">
+            <summary>Table column header of percentages (<c>Rate (%)</c>, <c>in %</c>)</summary>
         </member>
         <member name="P:PayrollEngine.Lex.LanguageSet.PercentSign">
             <summary>Percent sign or word after a number</summary>
@@ -4276,9 +4309,6 @@
         <member name="P:PayrollEngine.Lex.Packaging.PackageArchiveReader.Sha256">
             <summary>SHA-256 of the package file, lower-case hex</summary>
         </member>
-        <member name="P:PayrollEngine.Lex.Packaging.PackageArchiveReader.EntryPaths">
-            <summary>File entries (no folder entries) by path</summary>
-        </member>
         <member name="M:PayrollEngine.Lex.Packaging.PackageArchiveReader.Open(System.String,PayrollEngine.Lex.Packaging.PackageLimits)">
             <summary>
             Open and check a package archive
@@ -4860,9 +4890,6 @@
             <summary>
             File names, folder names and platforms of the server package format
             </summary>
-        </member>
-        <member name="F:PayrollEngine.Lex.Packaging.ServerNames.Extension">
-            <summary>File extension of a server package</summary>
         </member>
         <member name="F:PayrollEngine.Lex.Packaging.ServerNames.ManifestFileName">
             <summary>Manifest in the archive and in an installed version</summary>
@@ -6358,18 +6385,28 @@
             <summary>
             Numbers of a source text: numerals (every separator interpretation), numerals followed by a percent sign
             (<c>%</c> or a percent word of a language: <c>percent</c>, <c>per centum</c>, <c>Prozent</c>,
-            <c>pour cent</c>) and numbers in words (scales and fractions of the languages, see
-            <see cref="T:PayrollEngine.Lex.LanguageSet"/>). Digits of other scripts are read as ASCII digits (see <see cref="T:PayrollEngine.Lex.SourceScript"/>).
+            <c>pour cent</c>) or below a percent column header of a table (<c>Rate (%)</c>), numbers in words (scales,
+            scale abbreviations after a currency sign, minor currency units and fractions of the languages, see
+            <see cref="T:PayrollEngine.Lex.LanguageSet"/>) and written dates as yyyyMMdd (<c>1 January 2026</c>: 20260101). Digits of other
+            scripts are read as ASCII digits, a dot operator between digits as decimal point (see <see cref="T:PayrollEngine.Lex.SourceScript"/>).
             </summary>
         </member>
         <member name="P:PayrollEngine.Lex.SourceNumbers.Numerals">
             <summary>Numerals as normalized decimal values</summary>
         </member>
         <member name="P:PayrollEngine.Lex.SourceNumbers.Percents">
-            <summary>Numerals followed by <c>%</c> or a percent word (<c>percent</c>, <c>Prozent</c>, <c>por ciento</c>)</summary>
+            <summary>Numerals followed by <c>%</c> or a percent word (<c>percent</c>, <c>Prozent</c>, <c>por ciento</c>),
+            or alone in a table cell below a percent column header (<c>Rate (%)</c> over <c>12.00</c>)</summary>
         </member>
         <member name="P:PayrollEngine.Lex.SourceNumbers.Words">
-            <summary>Numbers in words: <c>$1 million</c>, <c>2.5 lakh</c>, <c>1,5 Mio.</c>, <c>one-half</c>, <c>time and a half</c></summary>
+            <summary>Numbers in words: <c>$1 million</c>, <c>$10m</c>, <c>2.5 lakh</c>, <c>1,5 Mio.</c>, <c>91 cents</c>,
+            <c>one-half</c>, <c>time and a half</c></summary>
+        </member>
+        <member name="P:PayrollEngine.Lex.SourceNumbers.Dates">
+            <summary>Written dates with day, month name and year as yyyyMMdd (<c>31 March 2027</c>: 20270331)</summary>
+        </member>
+        <member name="F:PayrollEngine.Lex.SourceNumbers.DateDigits">
+            <summary>Digits of a written date: as distinctive as the number yyyyMMdd</summary>
         </member>
         <member name="M:PayrollEngine.Lex.SourceNumbers.Hits(System.Decimal,PayrollEngine.Lex.PercentLookup)">
             <summary>
@@ -6378,9 +6415,14 @@
             <param name="number">Entry number</param>
             <param name="percent">Lookup of a value below 1 as percentage</param>
         </member>
+        <member name="M:PayrollEngine.Lex.SourceNumbers.IsDate(System.ValueTuple{System.Int32,System.Int32})">
+            <summary>
+            The hit is a written date (<c>1 January 2026</c>): the year is part of the value, the hit has no year context
+            </summary>
+        </member>
         <member name="M:PayrollEngine.Lex.SourceNumbers.All">
             <summary>
-            Numerals and numbers in words
+            Numerals, numbers in words and written dates
             </summary>
         </member>
         <member name="M:PayrollEngine.Lex.SourceNumbers.Contains(System.Decimal,PayrollEngine.Lex.PercentLookup)">
@@ -6407,6 +6449,29 @@
             </summary>
             <param name="text">Source text</param>
             <param name="languages">Languages of the percent, scale and fraction words, default: all languages</param>
+        </member>
+        <member name="M:PayrollEngine.Lex.SourceNumbers.AddScaled(System.String,System.Text.RegularExpressions.Regex,System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Decimal})">
+            <summary>
+            Numbers in words of a numeral with a scale or unit word: the numeral times the factor of the word
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.SourceNumbers.AddPercentColumns(System.String,PayrollEngine.Lex.LanguageSet)">
+            <summary>
+            Percentages of table columns with a percent header: a table row is a line with tab-separated cells (HTML,
+            docx and odt tables); a header row has a cell like <c>Rate (%)</c> or <c>in %</c>. The rows below with the
+            same number of cells, up to the first line with another number of cells, are the rows of the table; a cell
+            of a percent column that holds one numeral only is a percentage (<c>12.00</c> for 0.12). Rows with fewer
+            cells (empty cells are dropped by the readers) do not prove the column and end the table.
+            </summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.SourceNumbers.Cells(System.String,System.Int32,System.Int32)">
+            <summary>Tab-separated cells of a line (index, length), trimmed</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.SourceNumbers.AddPercentCell(System.String,System.ValueTuple{System.Int32,System.Int32})">
+            <summary>A cell of a percent column: one numeral without other text is a percentage</summary>
+        </member>
+        <member name="M:PayrollEngine.Lex.SourceNumbers.Numeral(System.String,System.ValueTuple{System.Int32,System.Int32})">
+            <summary>The numeral that fills a cell, null for an empty cell or a cell with other text</summary>
         </member>
         <member name="T:PayrollEngine.Lex.SourceResult">
             <summary>
@@ -6444,7 +6509,8 @@
             <summary>Reason of an unreadable source; with several sources, the unreadable ones; reason of missing content</summary>
         </member>
         <member name="P:PayrollEngine.Lex.SourceResult.Ambiguity">
-            <summary>Why the evidence of an ambiguous entry is weak</summary>
+            <summary>Why the evidence of an ambiguous entry is weak; for a partial entry the year-weak numbers among the
+            numbers found, which make the entry ambiguous once the missing numbers are found (null without)</summary>
         </member>
         <member name="P:PayrollEngine.Lex.SourceResult.Quote">
             <summary>Source quote of the entry</summary>
@@ -6485,7 +6551,8 @@
             Script normalization of a source text for the number and year search: digits of other scripts (Arabic-Indic,
             Persian, Devanagari, Bengali, Gujarati, Tamil, Kannada, full width) become ASCII digits, the Arabic decimal and
             thousands separators become <c>.</c> and <c>,</c>, the Arabic and the full width percent sign become <c>%</c>.
-            Every replacement is one character for one character, so text positions remain valid.
+            A middle dot, dot operator or bullet operator between two digits is a decimal point (<c>4⋅85%</c>, <c>0·005</c>)
+            and becomes <c>.</c>. Every replacement is one character for one character, so text positions remain valid.
             </summary>
         </member>
         <member name="M:PayrollEngine.Lex.SourceScript.Normalize(System.String)">

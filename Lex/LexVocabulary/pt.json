@@ -8,6 +8,10 @@
     { "word": "bilhão", "factor": 1000000000 },
     { "word": "bilhões", "factor": 1000000000 }
   ],
+  "minorUnits": [
+    { "word": "cêntimos", "factor": 0.01 }, { "word": "cêntimo", "factor": 0.01 },
+    { "word": "centavos", "factor": 0.01 }, { "word": "centavo", "factor": 0.01 }
+  ],
   "halfWords": ["metade"],
   "oneAndHalfWords": ["uma vez e meia"],
   "enumerationWords": ["e", "ou"],

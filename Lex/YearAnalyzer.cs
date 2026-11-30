@@ -14,8 +14,8 @@ namespace PayrollEngine.Lex;
 /// </summary>
 internal static class YearAnalyzer
 {
-    private const int MinYear = 1990;
-    private const int MaxYear = 2100;
+    internal const int MinYear = 1990;
+    internal const int MaxYear = 2100;
 
     /// <summary>
     /// Year of a validFrom date (yyyy-MM-dd), null when the date has no year in the range of <see cref="Years"/>

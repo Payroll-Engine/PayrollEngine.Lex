@@ -14,6 +14,7 @@ namespace PayrollEngine.Lex;
 public static class ApplyOperation
 {
     /// <summary>Next step after applied changes</summary>
+    // ReSharper disable once UnusedMember.Global
     public const string CheckHint = "Check the regulation (LexCheck) and run the regulation tests.";
 
     /// <summary>

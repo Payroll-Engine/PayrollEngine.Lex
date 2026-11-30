@@ -77,7 +77,9 @@ A year of the section heading (`2024 Rates`) counts as a year at the start of th
 
 A number with a weak and without a positive hit rates the entry `Ambiguous` with
 `multi-year section: add sourceQuote with the year` — a neutral hit does not confirm it, a value of a wrong year
-is the greater risk. For a bundle the reason lists the affected numbers, e.g. `(0.0031, 148200)`. With a
+is the greater risk. For a bundle the reason lists the affected numbers, e.g. `(0.0031, 148200)`. A `Partial`
+entry gives the same reason in `SourceResult.Ambiguity` for its found numbers, so a fixed missing number does not
+reveal a year finding only on the next run. With a
 `sourceQuote` only the quote is rated for the numbers it holds: a quote with the entry year or a year group holding it
 (`2025: employee rate 0.19%`) or without any year (statute text) anchors them, a quote whose number stands
 next to another year is year-weak; the other numbers of the entry are rated in the sources. A four-digit number within a number row is no year: another number within
@@ -114,6 +116,7 @@ A language file lists word arrays; every array is optional, an unknown property 
   "name": "Danish",
   "percentWords": ["procent"],
   "scaleWords": [{ "word": "mio.", "factor": 1000000 }],
+  "scaleAbbreviations": [], "minorUnits": [{ "word": "øre", "factor": 0.01 }],
   "halfWords": [], "oneAndHalfWords": [], "doubleWords": [],
   "enumerationWords": ["og", "eller"],
   "rangeWords": ["til"],
@@ -129,7 +132,8 @@ A language file lists word arrays; every array is optional, an unknown property 
 
 `months` lists the twelve months January to December, each with its names and abbreviations; a name belongs to
 one month only. `dayLinks` are the words between a day and its month (`the 1st day of April`).
-`titleWords` and `gazettes` are case-sensitive, all other words are not. Each result names the languages and
+`scaleAbbreviations` are letters directly after an amount with currency sign (`$10m`), `minorUnits` are units
+below 1 after a number (`88 cents`). `titleWords`, `gazettes` and `minorUnits` are case-sensitive, all other words are not. Each result names the languages and
 the hash of their words (`SourceResult.Languages`, e.g. `de,en 3f2a9c1b`); the automatic verification record
 writes them into its method (`LexVerifySource 1.2.0; languages de,en 3f2a9c1b`), so a changed word list
 renews the record on the next run and every result can be reproduced with the same language files.
@@ -140,6 +144,8 @@ a language without language file stops `LexVerifySource` for the manifest.
 |:--|:--|
 | Percent words | `percent`, `Prozent`, `pour cent`, `por ciento`, `per cento`, `procent`, `por cento` |
 | Scale words | `million`, `Mio.`, `Mrd.`, `millions`, `millones`, `milioni`, `miljoen`, `milhões`, `lakh`, `crore` |
+| Scale abbreviations | `k`, `m`, `bn` |
+| Minor units | `cents`, `Cent`, `centimes`, `céntimos`, `centavos`, `centesimi`, `eurocent`, `cêntimos` |
 | Year groups | `2024 und 2025`, `2024 et 2025`, `2024 bis 2026`, `de 2024 a 2026`, `2024 t/m 2026`, `2024 até 2026` |
 | Validity starts | `ab 2025`, `gültig ab 1. Januar 2025`, `à compter du 1er janvier 2025`, `a partir de 2025`, `a decorrere dal 2025`, `met ingang van 2025`, `with effect from 1 April 2025`, `w.e.f.`, `from 1 April 2025` |
 | Unchanged values | `unverändert seit 2024`, `inchangé depuis 2024`, `sin cambios desde 2024`, `invariato dal 2024`, `ongewijzigd sinds 2024`, `inalterado desde 2024` |
@@ -174,7 +180,28 @@ consecutive years without prefix (`2024-2025`) which count as a year group.
 thousands separators and percent signs are mapped to ASCII before the lookup. The mapping keeps the length of
 the text, so the hit positions and the section names refer to the original text; the normalized text of a source
 keeps the original script. A four-digit amount with a currency sign is no year: before (`$`, `€`, `£`, `¥`, `₹`,
-`Rs.`, `R$`, `CHF`, `Fr.`, `kr`) or after it (`2025 €`, `2025 EUR`, `2025 CHF`, `2025 ₹`).
+`Rs.`, `R$`, `CHF`, `Fr.`, `kr`) or after it (`2025 €`, `2025 EUR`, `2025 CHF`, `2025 ₹`). A middle dot, dot
+operator or bullet operator between two digits is a decimal point (`4⋅85%` is 0.0485).
+
+**Number formats.** Besides plain numbers the lookup reads:
+
+- magnitudes: a scale word after a number (`$150 million`, `10 billion`) and a scale abbreviation directly after an
+  amount with currency sign (`$10m`, `$1.5m`, `$2bn`, `$50k`); without currency sign or with a space (`10m`,
+  `$10 m`, `10km`, `5k run`) it is no amount.
+- minor units: a number with a minor unit (`91 cents`, `88 cents per kilometre`, `30 Cent`) is the amount
+  times its factor (0.91); the unit may start the next line (a wrapped line). The single letter `c` is not read,
+  it also labels subsections (`2c`); `per cent` is a percentage.
+- written dates: a day, month name and year (`1 January 2026`, `January 1, 2026`, `31 March 2027`) is the
+  number `yyyymmdd` (20260101); a date without year or with an invalid day is none. The year of the date is the
+  value, so the date is rated positive. A content written as ISO date (`2026-01-01`) is not looked up as date.
+- percent columns: in a table with tab-separated cells (HTML, docx, odt) a column whose header is a percent sign
+  or percent word only (`Rate (%)`, `Rate [%]`, `in %`, `Rate in percent`) holds percentages, so a row value
+  `12.00` matches 0.12 for the units that read percent signs (empty, `rate`, `mixed`). The row must have as many
+  cells as the header and the cell must hold the number only; another header line ends the column. PDF and
+  spreadsheet text has no cell structure: a percent column of such a source needs a `sourceQuote` or `LexAttest`.
+
+A newly readable number can stand next to another year (a transitional amount `$10m` for an earlier year): the
+year rating then applies to it as to any hit.
 
 Limits: words of a language without language file (Arabic, Hindi, Chinese) are not recognized: add a language
 file, use the official English version of the source if there is one, otherwise a `sourceQuote` or `LexAttest`. Amendment

@@ -7,9 +7,6 @@ namespace PayrollEngine.Lex.Packaging;
 /// </summary>
 internal static class ServerNames
 {
-    /// <summary>File extension of a server package</summary>
-    internal const string Extension = ".mcppkg";
-
     /// <summary>Manifest in the archive and in an installed version</summary>
     internal const string ManifestFileName = "mcp-package.json";
 
@@ -23,7 +20,7 @@ internal static class ServerNames
     internal const string ServerFolder = "server";
 
     /// <summary>Folders checked by the self-test of an installation</summary>
-    internal static readonly string[] SelfTestFolders = ["server", "context", "prompts", "schemas"];
+    internal static readonly string[] SelfTestFolders = [ServerFolder, "context", "prompts", "schemas"];
 
     /// <summary>Supported runtime identifiers</summary>
     internal static readonly string[] Platforms = ["win-x64", "linux-x64", "osx-arm64"];

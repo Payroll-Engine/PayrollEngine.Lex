@@ -6,6 +6,10 @@
     { "word": "millón", "factor": 1000000 },
     { "word": "millones", "factor": 1000000 }
   ],
+  "minorUnits": [
+    { "word": "céntimos", "factor": 0.01 }, { "word": "céntimo", "factor": 0.01 },
+    { "word": "centavos", "factor": 0.01 }, { "word": "centavo", "factor": 0.01 }
+  ],
   "halfWords": ["la mitad"],
   "oneAndHalfWords": ["una vez y media"],
   "enumerationWords": ["y", "e", "o", "u"],

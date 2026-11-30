@@ -27,6 +27,14 @@ internal sealed class LanguageProfile
     /// <summary>Scale words after a numeral with their factor (<c>million</c>, <c>Mio.</c>, <c>lakh</c>)</summary>
     public List<LanguageScale> ScaleWords { get; init; } = [];
 
+    /// <summary>Scale abbreviations directly after an amount with a currency sign, with their factor
+    /// (<c>$10m</c>, <c>$1.5bn</c>, <c>$250k</c>); without currency sign or with a space they are no scale (<c>10 m</c>)</summary>
+    public List<LanguageScale> ScaleAbbreviations { get; init; } = [];
+
+    /// <summary>Minor currency units after a numeral with their factor below 1 (<c>cents</c> = 0.01: <c>91 cents</c> is 0.91),
+    /// case-sensitive (a title <c>6 Cents per kilometre rate</c> holds no amount)</summary>
+    public List<LanguageScale> MinorUnits { get; init; } = [];
+
     /// <summary>Words for one half (<c>one-half</c>, <c>die Hälfte</c>)</summary>
     public List<string> HalfWords { get; init; } = [];
 
@@ -134,7 +142,8 @@ internal sealed class LanguageProfile
             DatedValidityBefore, ValidityAfter, Unchanged, EnactmentWords, EnactmentEndings, TitleWords, Gazettes,
             DateLinks, DayLinks
         };
-        if (words.Any(x => x == null) || ScaleWords == null || Months == null || Months.Any(x => x == null))
+        if (words.Any(x => x == null) || ScaleWords == null || ScaleAbbreviations == null || MinorUnits == null ||
+            Months == null || Months.Any(x => x == null))
         {
             return "a word list is null";
         }
@@ -146,10 +155,21 @@ internal sealed class LanguageProfile
         {
             return "a month without name";
         }
-        if (words.SelectMany(x => x).Concat(Months.SelectMany(x => x)).Concat(ScaleWords.Select(x => x?.Word))
+        if (words.SelectMany(x => x).Concat(Months.SelectMany(x => x))
+            .Concat(ScaleWords.Concat(ScaleAbbreviations).Concat(MinorUnits).Select(x => x?.Word))
             .Any(string.IsNullOrWhiteSpace))
         {
             return "empty word";
+        }
+        var abbreviation = ScaleAbbreviations.FirstOrDefault(x => x.Word.Any(c => !char.IsLetter(c)));
+        if (abbreviation != null)
+        {
+            return $"scale abbreviation '{abbreviation.Word}' with other characters than letters";
+        }
+        var unit = MinorUnits.FirstOrDefault(x => x.Factor is <= 0m or >= 1m);
+        if (unit != null)
+        {
+            return $"minor unit '{unit.Word}' with factor {unit.Factor} not between 0 and 1";
         }
         var duplicate = Months.SelectMany((names, month) => names.Select(name => (Name: name, Month: month)))
             .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
@@ -158,7 +178,7 @@ internal sealed class LanguageProfile
         {
             return $"month name '{duplicate.Key}' in several months";
         }
-        var scale = ScaleWords.FirstOrDefault(x => x.Factor < 1m);
+        var scale = ScaleWords.Concat(ScaleAbbreviations).FirstOrDefault(x => x.Factor < 1m);
         return scale != null ? $"scale word '{scale.Word}' with factor {scale.Factor} below 1" : null;
     }
 

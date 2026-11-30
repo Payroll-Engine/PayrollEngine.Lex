@@ -42,9 +42,6 @@ internal sealed class PackageArchiveReader : IDisposable
     /// <summary>SHA-256 of the package file, lower-case hex</summary>
     internal string Sha256 { get; }
 
-    /// <summary>File entries (no folder entries) by path</summary>
-    internal IReadOnlyCollection<string> EntryPaths => entries.Keys;
-
     /// <summary>
     /// Open and check a package archive
     /// </summary>

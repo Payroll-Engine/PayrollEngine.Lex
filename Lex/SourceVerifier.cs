@@ -122,7 +122,11 @@ public static class SourceVerifier
         var match = Classify(found.Count, numbers.Count);
         if (match != SourceMatch.Found)
         {
-            return context.Result(match, found);
+            // a partial result also names the year-weak numbers found, which would make it ambiguous once complete
+            var hidden = match == SourceMatch.Partial && context.Period != null
+                ? YearWeakNumbers(found, context.Sections, context.Percent, context.Period.Value)
+                : [];
+            return context.Result(match, found, ambiguity: hidden.Count > 0 ? MultiYearReason(numbers, hidden) : null);
         }
 
         var weak = Weakness(numbers, context.Sections, context.Percent);
@@ -180,23 +184,26 @@ public static class SourceVerifier
     {
         var numbers = context.Numbers;
         var others = numbers.Except(anchored).ToList();
-        var found = anchored.Concat(others.Where(context.InSections)).ToList();
+        var foundOthers = others.Where(context.InSections).ToList();
+        var found = anchored.Concat(foundOthers).ToList();
         var match = Classify(found.Count, numbers.Count);
+        var weakNumbers = context.Period == null
+            ? []
+            : QuoteYearWeakNumbers(anchored, context.Quote, quoteNumbers, context.Percent,
+                    context.Period.Value, context.Languages)
+                .Concat(YearWeakNumbers(foundOthers, context.Sections, context.Percent, context.Period.Value))
+                .ToHashSet();
+        var ambiguity = weakNumbers.Count > 0
+            ? MultiYearReason(numbers, numbers.Where(weakNumbers.Contains).ToList())
+            : null;
         if (match != SourceMatch.Found)
         {
-            return context.Result(match, found);
+            // a partial result also names the year-weak numbers found, which would make it ambiguous once complete
+            return context.Result(match, found, ambiguity: match == SourceMatch.Partial ? ambiguity : null);
         }
-        if (context.Period != null)
+        if (ambiguity != null)
         {
-            var weakNumbers = QuoteYearWeakNumbers(anchored, context.Quote, quoteNumbers, context.Percent,
-                    context.Period.Value, context.Languages)
-                .Concat(YearWeakNumbers(others, context.Sections, context.Percent, context.Period.Value))
-                .ToHashSet();
-            if (weakNumbers.Count > 0)
-            {
-                return context.Result(SourceMatch.Ambiguous, found,
-                    ambiguity: MultiYearReason(numbers, numbers.Where(weakNumbers.Contains).ToList()));
-            }
+            return context.Result(SourceMatch.Ambiguous, found, ambiguity: ambiguity);
         }
         return context.Result(match, found,
             SourceLocation.CoverLocation(context.Sources, context.Sections, others, context.Percent, quoteSection));
@@ -334,7 +341,8 @@ public static class SourceVerifier
             .Where(n =>
             {
                 var contexts = sections
-                    .SelectMany(s => s.Numbers.Hits(n, percent).Select(h => s.YearContext(h, period)))
+                    .SelectMany(s => s.Numbers.Hits(n, percent)
+                        .Select(h => s.Numbers.IsDate(h) ? HitYear.Positive : s.YearContext(h, period)))
                     .ToList();
                 return contexts.Contains(HitYear.Weak) && !contexts.Contains(HitYear.Positive);
             })
@@ -360,7 +368,8 @@ public static class SourceVerifier
             return [];
         }
         return numbers
-            .Where(n => quoteNumbers.Hits(n, percent).Any(h => YearAnalyzer.Classify(h, years, period) == HitYear.Weak))
+            .Where(n => quoteNumbers.Hits(n, percent)
+                .Any(h => !quoteNumbers.IsDate(h) && YearAnalyzer.Classify(h, years, period) == HitYear.Weak))
             .ToList();
     }
 

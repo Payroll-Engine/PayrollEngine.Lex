@@ -110,6 +110,11 @@ public class LanguageSetTests
     [InlineData("da.json", """{ "language": "da", "percentWord": ["procent"] }""", "percentWord")]
     [InlineData("da.json", """{ "language": "da", "rangeWords": [""] }""", "empty word")]
     [InlineData("da.json", """{ "language": "da", "scaleWords": [{ "word": "mio.", "factor": 0.5 }] }""", "below 1")]
+    [InlineData("da.json", """{ "language": "da", "scaleAbbreviations": [{ "word": "k", "factor": 0.5 }] }""", "below 1")]
+    [InlineData("da.json", """{ "language": "da", "scaleAbbreviations": [{ "word": "mio.", "factor": 1000000 }] }""",
+        "other characters than letters")]
+    [InlineData("da.json", """{ "language": "da", "minorUnits": [{ "word": "øre", "factor": 1 }] }""", "not between 0 and 1")]
+    [InlineData("da.json", """{ "language": "da", "minorUnits": [{ "word": "", "factor": 0.01 }] }""", "empty word")]
     [InlineData("da.json", """{ "language": "da", "months": [["januar"], ["februar"]] }""", "months has 2 entries")]
     [InlineData("da.json", """{ "language": "da", "months": [[], [], [], [], [], [], [], [], [], [], [], []] }""",
         "a month without name")]

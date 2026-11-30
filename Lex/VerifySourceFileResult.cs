@@ -37,6 +37,7 @@ public sealed class VerifySourceFileResult
     public int Ambiguous => Count(SourceMatch.Ambiguous);
 
     /// <summary>Entries verified by file identity (text tables)</summary>
+    // ReSharper disable once UnusedMember.Global
     public int FileIdentities => Results.Count(r => r.FileIdentity);
 
     /// <summary>Languages of the verification, null when no entry read number words (text tables only)</summary>
